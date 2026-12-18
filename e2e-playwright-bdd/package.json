@@ -1,0 +1,30 @@
+{
+  "name": "e2e-playwright-bdd-tour-booking",
+  "version": "1.0.0",
+  "description": "Bộ kiểm thử E2E Playwright BDD + Page Object Model + Excel + MySQL cho hệ thống Đặt tour du lịch trực tuyến tích hợp Trợ lý ảo AI (phát triển từ base playwright-bdd-template)",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "bddgen": "bddgen",
+    "test": "bddgen && playwright test --project=chromium",
+    "test:headed": "bddgen && playwright test --project=chromium --headed",
+    "test:tag": "bddgen && playwright test --project=chromium --grep",
+    "test:serial": "bddgen && playwright test --project=serial --workers=1 --pass-with-no-tests",
+    "test:parallel": "bddgen && playwright test --project=parallel --workers=4 --pass-with-no-tests",
+    "test:all": "npm run test:serial && npm run test:parallel",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^22.10.0",
+    "playwright-bdd": "^9.2.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.2"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "mysql2": "^3.14.0",
+    "xlsx": "^0.18.5"
+  }
+}

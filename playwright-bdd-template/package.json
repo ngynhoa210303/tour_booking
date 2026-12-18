@@ -1,0 +1,31 @@
+{
+  "name": "playwright-bdd-template",
+  "version": "1.0.0",
+  "description": "Template automation E2E: Playwright + playwright-bdd (Gherkin) + Page Object Model + Excel data + PostgreSQL",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "bddgen": "bddgen",
+    "test": "bddgen && playwright test --project=chromium",
+    "test:headed": "bddgen && playwright test --project=chromium --headed",
+    "test:tag": "bddgen && playwright test --project=chromium --grep",
+    "test:serial": "bddgen && playwright test --project=serial --workers=1 --pass-with-no-tests",
+    "test:parallel": "bddgen && playwright test --project=parallel --workers=4 --pass-with-no-tests",
+    "test:all": "npm run test:serial && npm run test:parallel",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^25.5.0",
+    "@types/pg": "^8.23.1",
+    "playwright-bdd": "^9.2.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "pg": "^8.23.0",
+    "xlsx": "^0.18.5"
+  }
+}
