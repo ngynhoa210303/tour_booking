@@ -74,6 +74,8 @@ export default function AdminVouchersPage() {
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState<AdminVoucherRow | null>(null);
+  const [confirmToggleVoucher, setConfirmToggleVoucher] = useState<AdminVoucherRow | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<VoucherFormData>(initialFormData);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
@@ -130,8 +132,11 @@ export default function AdminVouchersPage() {
   };
 
   const handleToggle = async (id: number) => {
+    setTogglingId(id);
     const res = await toggleAdminVoucher(id);
+    setTogglingId(null);
     if (res.ok) {
+      setConfirmToggleVoucher(null);
       setSuccessMsg(res.data.message);
       setTimeout(() => setSuccessMsg(null), 3000);
       load();
@@ -499,7 +504,7 @@ export default function AdminVouchersPage() {
                       <td className="px-5 py-3.5">
                         <button
                           type="button"
-                          onClick={() => handleToggle(r.id)}
+                          onClick={() => setConfirmToggleVoucher(r)}
                           className="flex items-center gap-1.5 transition active:scale-95"
                           title="Bấm để bật/tắt"
                         >
@@ -777,6 +782,46 @@ export default function AdminVouchersPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal xác nhận đổi trạng thái */}
+      {confirmToggleVoucher && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              Xác nhận thay đổi trạng thái
+            </h3>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              Bạn có chắc muốn{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {confirmToggleVoucher.isActive ? "tạm dừng" : "kích hoạt"}
+              </strong>{" "}
+              mã giảm giá{" "}
+              <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
+                {confirmToggleVoucher.code}
+              </span>
+              ?
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={togglingId != null}
+                onClick={() => setConfirmToggleVoucher(null)}
+                className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={togglingId != null}
+                onClick={() => void handleToggle(confirmToggleVoucher.id)}
+                className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:opacity-50"
+              >
+                {togglingId != null ? "Đang xử lý..." : "Xác nhận"}
+              </button>
+            </div>
           </div>
         </div>
       )}

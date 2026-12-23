@@ -23,6 +23,7 @@ export type TourListItem = {
   description?: string | null;
   durationDays?: number | null;
   basePrice?: number | null;
+  discountPercent?: number | null;
   childPrice?: number | null;
   infantPrice?: number | null;
   /** Phụ thu phòng đơn (VND / suất), null = chưa cấu hình */

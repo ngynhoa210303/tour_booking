@@ -272,14 +272,13 @@ function buildCalendarGrid(year: number, month: number): CalendarCell[] {
 
 /* ────────────────── types ────────────────── */
 
-type TabKey = "overview" | "schedule" | "itinerary" | "notes" | "others" | "reviews";
+type TabKey = "overview" | "schedule" | "itinerary" | "notes" | "reviews";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "overview", label: "Tổng quan" },
   { key: "schedule", label: "Lịch khởi hành" },
   { key: "itinerary", label: "Lịch trình" },
   { key: "notes", label: "Lưu ý" },
-  { key: "others", label: "Chương trình khác" },
   { key: "reviews", label: "Đánh giá" },
 ];
 
@@ -297,11 +296,11 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
 
   const [mainImgIdx, setMainImgIdx] = useState(0);
 
-  /* ── schedules (chỉ hiển thị lịch từ hôm nay trở đi) ── */
+  /* ── schedules (chỉ hiển thị lịch còn hạn đặt) ── */
   const schedules = useMemo(() => {
-    const todayYmd = utcYmd(new Date());
+    const nowMs = Date.now();
     return [...(tour.schedules ?? [])]
-      .filter((s) => utcYmd(new Date(s.startDate)) >= todayYmd)
+      .filter((s) => new Date(s.startDate).getTime() > nowMs)
       .sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate));
   }, [tour.schedules]);
 
@@ -441,7 +440,6 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
   const scheduleRef = useRef<HTMLDivElement>(null);
   const itineraryRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLDivElement>(null);
-  const othersRef = useRef<HTMLDivElement>(null);
   const reviewsRef = useRef<HTMLDivElement>(null);
 
   const tabRefs: Record<TabKey, React.RefObject<HTMLDivElement | null>> = {
@@ -449,7 +447,6 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
     schedule: scheduleRef,
     itinerary: itineraryRef,
     notes: notesRef,
-    others: othersRef,
     reviews: reviewsRef,
   };
 
@@ -484,7 +481,15 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
   }, [tour.id]);
 
   /* ── price helpers ── */
-  const basePrice = tour.basePrice ?? null;
+  const rawBasePrice = tour.basePrice ?? null;
+  const discountPct =
+    tour.discountPercent != null && tour.discountPercent > 0
+      ? tour.discountPercent
+      : 0;
+  const basePrice =
+    rawBasePrice != null && discountPct > 0
+      ? Math.round(rawBasePrice * (1 - discountPct / 100))
+      : rawBasePrice;
   const displayPrice = selSchedule?.priceOverride ?? basePrice;
   const remaining =
     selSchedule && selSchedule.availableSeats != null
@@ -1110,16 +1115,6 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
               </div>
             </section>
 
-            {/* ═══ Section: Chương trình khác ═══ */}
-            <section ref={othersRef} className="mt-10 scroll-mt-16">
-              <h2 className="text-center text-[22px] font-bold uppercase tracking-wide text-stone-900">
-                Chương trình khác
-              </h2>
-              <p className="mt-4 text-center text-sm text-stone-500">
-                Các chương trình tour tương tự sẽ được cập nhật tại đây.
-              </p>
-            </section>
-
             {/* ═══ Section: Đánh giá ═══ */}
             <section ref={reviewsRef} id="reviews" className="mt-10 scroll-mt-16">
               <h2 className="text-center text-[22px] font-bold uppercase tracking-wide text-stone-900">
@@ -1226,6 +1221,14 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
                   /* ── State 1: no date selected ── */
                   <>
                     <p className="text-sm text-stone-600">Giá từ:</p>
+                    {rawBasePrice != null && basePrice != null && basePrice < rawBasePrice && (
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm text-stone-400 line-through">{formatVnd(rawBasePrice)}</p>
+                        <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                          -{discountPct}%
+                        </span>
+                      </div>
+                    )}
                     <p className="text-[28px] font-extrabold leading-tight text-[#d92d20]">
                       {formatVnd(basePrice)}
                       <span className="text-sm font-normal text-stone-600"> / Khách</span>
@@ -1234,7 +1237,7 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
                     <div className="mt-3 flex items-center gap-2 text-sm text-stone-600">
                       <span>⚙️</span>
                       <span>
-                        Mã chương trình: <strong>{tourCode}</strong>
+                        Mã tour: <strong>{tourCode}</strong>
                       </span>
                     </div>
 

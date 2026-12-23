@@ -7,6 +7,8 @@ import { FileSpreadsheet, Star, Trash2, Search, AlertCircle, CheckCircle2, Eye, 
 import type { AdminReviewRow } from "@/lib/api-types";
 import { fetchAdminReviews, deleteAdminReview, toggleAdminReview } from "@/lib/admin-api";
 import { AdminPagination } from "@/components/admin-pagination";
+import { AdminConfirmModal } from "@/components/admin-confirm-modal";
+import { useAdminToast } from "@/components/admin-toast";
 import { exportToCsv } from "@/lib/export-excel";
 import { errorMessage, formatDateTimeVi } from "@/lib/format";
 
@@ -20,7 +22,9 @@ const RATING_FILTERS = [
 ];
 
 export default function AdminReviewsPage() {
+  const { toastSuccess, toastError } = useAdminToast();
   const [rows, setRows] = useState<AdminReviewRow[]>([]);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -72,6 +76,7 @@ export default function AdminReviewsPage() {
 
     if (res.ok) {
       setSuccessMsg(res.data.message);
+      toastSuccess(res.data.message);
       setTimeout(() => setSuccessMsg(null), 4000);
       setDetailReview((prev) =>
         prev && prev.id === review.id
@@ -80,26 +85,28 @@ export default function AdminReviewsPage() {
       );
       load();
     } else {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa đánh giá này không? Điểm trung bình và tổng số đánh giá của tour sẽ được tự động tính toán lại.")) {
-      return;
-    }
-
     setDeletingId(id);
     const res = await deleteAdminReview(id);
     setDeletingId(null);
 
     if (res.ok) {
+      setConfirmDeleteId(null);
       setSuccessMsg("Đã xóa đánh giá thành công.");
+      toastSuccess("Đã xóa đánh giá thành công.");
       setTimeout(() => setSuccessMsg(null), 4000);
       setDetailReview((prev) => (prev && prev.id === id ? null : prev));
       load();
     } else {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
     }
   };
 
@@ -138,7 +145,7 @@ export default function AdminReviewsPage() {
 
       exportToCsv("danh-sach-danh-gia", headers, csvData);
     } catch {
-      alert("Xuất dữ liệu thất bại.");
+      toastError("Xuất dữ liệu thất bại.");
     }
   };
 
@@ -383,7 +390,7 @@ export default function AdminReviewsPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(r.id)}
+                            onClick={() => setConfirmDeleteId(r.id)}
                             disabled={deletingId === r.id}
                             className="inline-flex rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                             aria-label="Xóa đánh giá"
@@ -538,7 +545,7 @@ export default function AdminReviewsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleDelete(detailReview.id)}
+                onClick={() => setConfirmDeleteId(detailReview.id)}
                 disabled={deletingId === detailReview.id}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50 dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-400"
               >
@@ -556,6 +563,19 @@ export default function AdminReviewsPage() {
           </div>
         </div>
       )}
+
+      <AdminConfirmModal
+        open={confirmDeleteId != null}
+        title="Xác nhận xóa đánh giá"
+        message="Bạn có chắc chắn muốn xóa đánh giá này không? Điểm trung bình và tổng số đánh giá của tour sẽ được tự động tính toán lại."
+        confirmLabel="Xóa đánh giá"
+        variant="danger"
+        loading={deletingId != null}
+        onConfirm={() => {
+          if (confirmDeleteId != null) void handleDelete(confirmDeleteId);
+        }}
+        onClose={() => setConfirmDeleteId(null)}
+      />
     </>
   );
 }

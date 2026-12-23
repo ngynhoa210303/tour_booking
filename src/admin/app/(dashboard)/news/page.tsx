@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminHeader } from "@/components/admin-header";
 import { AdminPagination } from "@/components/admin-pagination";
+import { AdminConfirmModal } from "@/components/admin-confirm-modal";
+import { useAdminToast } from "@/components/admin-toast";
 import {
   createAdminNews,
   deleteAdminNews,
@@ -23,7 +25,11 @@ const CATEGORIES = [
 ];
 
 export default function AdminNewsPage() {
+  const { toastSuccess, toastError } = useAdminToast();
   const [rows, setRows] = useState<NewsArticleRow[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState<NewsArticleRow | null>(null);
+  const [confirmEditOpen, setConfirmEditOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -124,6 +130,14 @@ export default function AdminNewsPage() {
       return;
     }
 
+    if (editing) {
+      setConfirmEditOpen(true);
+      return;
+    }
+    await executeSave();
+  }
+
+  async function executeSave() {
     setSaving(true);
     const payload = {
       title: title.trim(),
@@ -140,14 +154,17 @@ export default function AdminNewsPage() {
     setSaving(false);
 
     if (!res.ok) {
-      setFormErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setFormErr(msg);
+      toastError(msg);
       return;
     }
 
+    setConfirmEditOpen(false);
     setModalOpen(false);
-    setSuccessMsg(
-      editing ? "Đã cập nhật bài viết." : "Đã tạo bài viết tin tức mới.",
-    );
+    const msg = editing ? "Đã cập nhật bài viết." : "Đã tạo bài viết tin tức mới.";
+    setSuccessMsg(msg);
+    toastSuccess(msg);
     setTimeout(() => setSuccessMsg(null), 4000);
     await load();
   }
@@ -156,21 +173,31 @@ export default function AdminNewsPage() {
     setErr(null);
     const res = await toggleAdminNews(item.id);
     if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
       return;
     }
+    toastSuccess(
+      item.isPublished ? "Đã ẩn bài viết." : "Đã xuất bản bài viết.",
+    );
     await load();
   }
 
   async function handleDelete(item: NewsArticleRow) {
-    if (!window.confirm(`Xóa bài viết "${item.title}"?`)) return;
+    setDeleting(true);
     setErr(null);
     const res = await deleteAdminNews(item.id);
+    setDeleting(false);
     if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
       return;
     }
+    setConfirmDelete(null);
     setSuccessMsg("Đã xóa bài viết.");
+    toastSuccess("Đã xóa bài viết.");
     setTimeout(() => setSuccessMsg(null), 3000);
     await load();
   }
@@ -322,7 +349,7 @@ export default function AdminNewsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(item)}
+                          onClick={() => setConfirmDelete(item)}
                           className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-red-600"
                           aria-label="Xóa"
                         >
@@ -508,6 +535,29 @@ export default function AdminNewsPage() {
           </div>
         </div>
       ) : null}
+
+      <AdminConfirmModal
+        open={confirmEditOpen}
+        title="Xác nhận cập nhật bài viết"
+        message={`Bạn có chắc muốn lưu thay đổi cho bài viết "${title.trim()}"?`}
+        confirmLabel="Xác nhận lưu"
+        loading={saving}
+        onConfirm={() => void executeSave()}
+        onClose={() => setConfirmEditOpen(false)}
+      />
+
+      <AdminConfirmModal
+        open={confirmDelete != null}
+        title="Xác nhận xóa bài viết"
+        message={`Bạn có chắc muốn xóa bài viết "${confirmDelete?.title ?? ""}"?`}
+        confirmLabel="Xóa bài viết"
+        variant="danger"
+        loading={deleting}
+        onConfirm={() => {
+          if (confirmDelete) void handleDelete(confirmDelete);
+        }}
+        onClose={() => setConfirmDelete(null)}
+      />
     </>
   );
 }

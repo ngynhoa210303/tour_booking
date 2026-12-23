@@ -33,8 +33,17 @@ export default function TourReviews({
   const [isAuthed, setIsAuthed] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
 
   const stars = useMemo(() => [1, 2, 3, 4, 5], []);
+
+  const totalPages = Math.max(1, Math.ceil(reviews.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedReviews = useMemo(
+    () => reviews.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [reviews, safePage],
+  );
 
   useEffect(() => {
     const token = localStorage.getItem(AUTH_KEYS.accessToken);
@@ -56,7 +65,10 @@ export default function TourReviews({
 
   async function reload() {
     const res = await fetchTourReviews(tourId);
-    if (res.ok) setReviews(res.data);
+    if (res.ok) {
+      setReviews(res.data);
+      setPage(1);
+    }
   }
 
   async function onDeleteReview() {
@@ -121,8 +133,9 @@ export default function TourReviews({
       {reviews.length === 0 ? (
         <p className="text-sm text-stone-500">Chưa có đánh giá cho tour này.</p>
       ) : (
+        <>
         <div className="space-y-3">
-          {reviews.map((r) => (
+          {pagedReviews.map((r) => (
             <div
               key={r.id}
               className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
@@ -177,6 +190,47 @@ export default function TourReviews({
             </div>
           ))}
         </div>
+
+        {totalPages > 1 ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
+            <span>
+              Trang {safePage} / {totalPages} ({reviews.length} đánh giá)
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="rounded border border-stone-300 bg-white px-2.5 py-1 font-medium hover:border-[#0b5ea8] hover:text-[#0b5ea8] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Trước
+              </button>
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPage(p)}
+                  className={`rounded border px-2.5 py-1 font-semibold transition-colors ${
+                    p === safePage
+                      ? "border-[#0b5ea8] bg-[#0b5ea8] text-white"
+                      : "border-stone-300 bg-white text-stone-700 hover:border-[#0b5ea8] hover:text-[#0b5ea8]"
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="rounded border border-stone-300 bg-white px-2.5 py-1 font-medium hover:border-[#0b5ea8] hover:text-[#0b5ea8] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Sau
+              </button>
+            </div>
+          </div>
+        ) : null}
+        </>
       )}
 
       {isAuthed ? (

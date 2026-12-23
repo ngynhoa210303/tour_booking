@@ -14,6 +14,7 @@ export type TourListItem = {
   description?: string | null;
   durationDays?: number | null;
   basePrice?: number | null;
+  discountPercent?: number | null;
   childPrice?: number | null;
   infantPrice?: number | null;
   singleRoomSupplement?: number | null;
@@ -272,6 +273,7 @@ export type CreateTourInput = {
   description?: string;
   durationDays?: number;
   basePrice?: number;
+  discountPercent?: number | null;
   childPrice?: number;
   infantPrice?: number;
   singleRoomSupplement?: number;
@@ -300,6 +302,7 @@ export type UpdateTourInput = {
   description?: string | null;
   durationDays?: number | null;
   basePrice?: number | null;
+  discountPercent?: number | null;
   childPrice?: number | null;
   infantPrice?: number | null;
   singleRoomSupplement?: number | null;

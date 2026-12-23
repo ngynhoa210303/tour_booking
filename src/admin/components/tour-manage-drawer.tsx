@@ -36,9 +36,22 @@ function DetailView({ tour }: { tour: TourDetail }) {
 
       <div>
         <h3 className="text-lg font-semibold text-slate-900">{tour.name}</h3>
-        {tour.slug ? (
-          <p className="mt-1 font-mono text-xs text-slate-500">{tour.slug}</p>
-        ) : null}
+        <div className="mt-2">
+          <label className="mb-1 block text-xs font-medium text-slate-500">
+            Mã tour
+          </label>
+          <input
+            type="text"
+            disabled
+            readOnly
+            value={
+              tour.slug?.trim()
+                ? tour.slug.trim().toUpperCase()
+                : `TB${String(tour.id).padStart(5, "0")}`
+            }
+            className="w-full max-w-xs cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 font-mono text-xs font-semibold text-slate-600"
+          />
+        </div>
       </div>
 
       <dl className="grid gap-3 text-sm sm:grid-cols-2">

@@ -45,6 +45,8 @@ function parseSearch(sp: Record<string, string | string[] | undefined>) {
     sort === "all"
       ? sort
       : "all";
+  const pageRaw = Number(get("page") || "1");
+  const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
   return {
     budget: get("budget"),
     departureLocationId: get("departureLocationId"),
@@ -53,6 +55,7 @@ function parseSearch(sp: Record<string, string | string[] | undefined>) {
     transportType: get("transportType"),
     q: get("q").trim(),
     sortBy,
+    page,
   };
 }
 
@@ -94,6 +97,14 @@ function transportLabel(v?: string | null): string {
   return v;
 }
 
+function tourLineLabel(v?: string | null): string | null {
+  if (v === "PREMIUM") return "Cao cấp";
+  if (v === "STANDARD") return "Tiêu chuẩn";
+  if (v === "ECONOMY") return "Tiết kiệm";
+  if (v === "GOOD_VALUE") return "Giá tốt";
+  return null;
+}
+
 function formatScheduleDate(isoDate: string | null | undefined): string {
   if (!isoDate) return "";
   const d = new Date(isoDate);
@@ -117,12 +128,17 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
   ]);
 
   const allProvinces = provincesRes.ok ? provincesRes.data : [];
-  const provinceName = allProvinces.find((p) => p.id === id)?.name ?? null;
+  const isAllProvinces = id === 0;
+  const provinceName = isAllProvinces
+    ? "Tất cả điểm đến"
+    : (allProvinces.find((p) => p.id === id)?.name ?? null);
   const allLocations = locationsRes.ok ? locationsRes.data : [];
-  const locationRows = allLocations.filter((l) => l.provinceId === id && l.isActive !== false);
+  const locationRows = isAllProvinces
+    ? []
+    : allLocations.filter((l) => l.provinceId === id && l.isActive !== false);
   const locationIds = locationRows.map((l) => l.id);
 
-  if (locationIds.length === 0) {
+  if (!isAllProvinces && locationIds.length === 0) {
     return (
       <div className="mx-auto max-w-[1180px] px-4 py-12 sm:px-6">
         <div className="flex items-center gap-3">
@@ -136,9 +152,11 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
     );
   }
 
-  const jobs = locationIds.map((locationId) =>
-    fetchTours({ isActive: "true", destinationLocationId: String(locationId) }, { next: { revalidate: 60 } }),
-  );
+  const jobs = isAllProvinces
+    ? [fetchTours({ isActive: "true", pageSize: "100" }, { next: { revalidate: 60 } })]
+    : locationIds.map((locationId) =>
+        fetchTours({ isActive: "true", destinationLocationId: String(locationId) }, { next: { revalidate: 60 } }),
+      );
   const settled = await Promise.allSettled(jobs);
   const uniq = new Map<number, TourListItem>();
   const errors: string[] = [];
@@ -157,11 +175,21 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
   }
 
   const allTours = Array.from(uniq.values());
+  const nowMs = Date.now();
   const filtered = allTours.filter((t) => {
     if (selected.departureLocationId && String(t.departureLocationId) !== selected.departureLocationId) return false;
     if (!budgetMatch(t.basePrice ?? null, selected.budget)) return false;
     if (selected.tourLine && (t.tourLine ?? "") !== selected.tourLine) return false;
     if (selected.transportType && (t.transportType ?? "") !== selected.transportType) return false;
+    if (selected.departureDate) {
+      const hasDate = (t.schedules ?? []).some((s) => {
+        if (!s.startDate) return false;
+        const ts = new Date(s.startDate).getTime();
+        if (Number.isNaN(ts) || ts <= nowMs) return false;
+        return s.startDate.slice(0, 10) === selected.departureDate;
+      });
+      if (!hasDate) return false;
+    }
     if (selected.q) {
       const q = selected.q.toLowerCase();
       const inName = t.name.toLowerCase().includes(q);
@@ -171,6 +199,26 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
     return true;
   });
   const tours = sortTours(filtered, selected.sortBy);
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(tours.length / pageSize));
+  const currentPage = Math.min(selected.page, totalPages);
+  const pagedTours = tours.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  const buildPageHref = (p: number) => {
+    const qs = new URLSearchParams();
+    if (selected.budget) qs.set("budget", selected.budget);
+    if (selected.departureLocationId) qs.set("departureLocationId", selected.departureLocationId);
+    if (selected.departureDate) qs.set("departureDate", selected.departureDate);
+    if (selected.tourLine) qs.set("tourLine", selected.tourLine);
+    if (selected.transportType) qs.set("transportType", selected.transportType);
+    if (selected.sortBy !== "all") qs.set("sortBy", selected.sortBy);
+    if (selected.q) qs.set("q", selected.q);
+    if (p > 1) qs.set("page", String(p));
+    const qStr = qs.toString();
+    return `/favorites/${id}${qStr ? `?${qStr}` : ""}`;
+  };
   const provinceLabel = provinceName ?? `Tỉnh #${id}`;
 
   const departureLocations = allLocations
@@ -186,10 +234,12 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
       <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
         <section className="bg-transparent px-2 py-4">
           <h1 className="text-center text-3xl font-extrabold uppercase tracking-wide text-[#0b5ea8] sm:text-4xl">
-            Du lịch {provinceLabel}
+            {isAllProvinces ? "Tất cả tour du lịch" : `Du lịch ${provinceLabel}`}
           </h1>
           <p className="mx-auto mt-4 max-w-5xl whitespace-pre-line text-left text-[14px] leading-7 text-stone-700">
-            {provinceDescription(provinceLabel)}
+            {isAllProvinces
+              ? "Khám phá tất cả các chương trình tour du lịch hấp dẫn trên toàn quốc theo ngân sách, điểm khởi hành, ngày đi và phương tiện phù hợp với bạn."
+              : provinceDescription(provinceLabel)}
           </p>
         </section>
 
@@ -219,31 +269,51 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
                 Không có tour phù hợp với bộ lọc hiện tại.
               </div>
             ) : (
+              <>
               <div className="mt-4 space-y-3">
-                {tours.map((t) => (
+                {pagedTours.map((t) => {
+                  const tourCode = t.slug?.trim()
+                    ? t.slug.toUpperCase()
+                    : `TB${String(t.id).padStart(5, "0")}`;
+                  const upcomingSchedules = (t.schedules ?? [])
+                    .filter((s) => {
+                      if (!s.startDate) return false;
+                      const ts = new Date(s.startDate).getTime();
+                      return !Number.isNaN(ts) && ts > nowMs;
+                    })
+                    .sort(
+                      (a, b) =>
+                        new Date(a.startDate ?? 0).getTime() -
+                        new Date(b.startDate ?? 0).getTime(),
+                    );
+                  return (
                   <article
                     key={t.id}
                     className="grid gap-0 overflow-hidden border border-[#d9d9d9] bg-white sm:grid-cols-[300px_minmax(0,1fr)]"
                   >
-                    <div className="relative h-[210px] bg-stone-100 sm:h-full">
+                    <Link href={`/tours/${t.id}`} className="relative block h-[210px] bg-stone-100 sm:h-full">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={t.thumbnailUrl || "/assets/images/default-tour.jpg"}
                         alt={t.name}
                         className="h-full w-full object-cover"
                       />
-                      <span className="absolute bottom-2 left-2 inline-flex items-center rounded bg-[#ef2f88] px-2 py-1 text-xs font-bold text-white">
-                        Tiết kiệm
-                      </span>
-                    </div>
+                      {tourLineLabel(t.tourLine) ? (
+                        <span className="absolute bottom-2 left-2 inline-flex items-center rounded bg-[#ef2f88] px-2 py-1 text-xs font-bold text-white">
+                          {tourLineLabel(t.tourLine)}
+                        </span>
+                      ) : null}
+                    </Link>
                     <div className="flex flex-col p-4">
                       <h3 className="line-clamp-2 text-base font-bold leading-snug text-[#1c1c1c] sm:text-lg">
-                        {t.name}
+                        <Link href={`/tours/${t.id}`} className="transition-colors hover:text-[#0b5ea8]">
+                          {t.name}
+                        </Link>
                       </h3>
                       <div className="mt-2 grid gap-x-4 gap-y-1.5 text-[13px] text-stone-700 sm:grid-cols-2">
                         <p className="inline-flex items-center gap-1.5">
                           <Ticket className="h-3.5 w-3.5 text-stone-400" />
-                          Mã tour: <strong>NDSGN{t.id}</strong>
+                          Mã tour: <strong>{tourCode}</strong>
                         </p>
                         <p className="inline-flex items-center gap-1.5">
                           <CalendarDays className="h-3.5 w-3.5 text-stone-400" />
@@ -266,8 +336,8 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <CalendarDays className="h-3.5 w-3.5 text-stone-400" />
                         <span className="text-[13px] text-stone-700">Ngày khởi hành:</span>
-                        {t.schedules && t.schedules.length > 0 ? (
-                          t.schedules.map((s, i) => (
+                        {upcomingSchedules.length > 0 ? (
+                          upcomingSchedules.map((s, i) => (
                             <span
                               key={s.id}
                               className={`rounded border px-2 py-0.5 text-xs font-semibold ${
@@ -300,8 +370,57 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
+
+              {totalPages > 1 ? (
+                <nav
+                  aria-label="Phân trang tour"
+                  className="mt-6 flex flex-wrap items-center justify-center gap-1.5"
+                >
+                  {currentPage > 1 ? (
+                    <Link
+                      href={buildPageHref(currentPage - 1)}
+                      className="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-[#0b5ea8] hover:text-[#0b5ea8]"
+                    >
+                      Trước
+                    </Link>
+                  ) : (
+                    <span className="cursor-not-allowed rounded border border-stone-200 bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-400">
+                      Trước
+                    </span>
+                  )}
+
+                  {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+                    <Link
+                      key={p}
+                      href={buildPageHref(p)}
+                      className={`rounded border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        p === currentPage
+                          ? "border-[#0b5ea8] bg-[#0b5ea8] text-white"
+                          : "border-stone-300 bg-white text-stone-700 hover:border-[#0b5ea8] hover:text-[#0b5ea8]"
+                      }`}
+                    >
+                      {p}
+                    </Link>
+                  ))}
+
+                  {currentPage < totalPages ? (
+                    <Link
+                      href={buildPageHref(currentPage + 1)}
+                      className="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-[#0b5ea8] hover:text-[#0b5ea8]"
+                    >
+                      Sau
+                    </Link>
+                  ) : (
+                    <span className="cursor-not-allowed rounded border border-stone-200 bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-400">
+                      Sau
+                    </span>
+                  )}
+                </nav>
+              ) : null}
+              </>
             )}
           </div>
         </section>

@@ -1,4 +1,5 @@
 import { AdminSidebar } from "@/components/admin-sidebar";
+import { AdminToastProvider } from "@/components/admin-toast";
 
 export default function DashboardLayout({
   children,
@@ -6,9 +7,11 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen bg-[#f1f5f9] dark:bg-slate-950">
-      <AdminSidebar />
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">{children}</div>
-    </div>
+    <AdminToastProvider>
+      <div className="flex min-h-screen bg-[#f1f5f9] dark:bg-slate-950">
+        <AdminSidebar />
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col">{children}</div>
+      </div>
+    </AdminToastProvider>
   );
 }

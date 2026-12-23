@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { AdminLocationPicker } from "@/components/admin-location-picker";
+import { AdminConfirmModal } from "@/components/admin-confirm-modal";
+import { useAdminToast } from "@/components/admin-toast";
 import type {
   CreateTourInput,
   CreateTourItineraryInput,
@@ -60,6 +62,7 @@ type Fields = {
   destinationLocationId: string;
   durationDays: string;
   basePrice: string;
+  discountPercent: string;
   singleRoomSupplement: string;
   maxPeople: string;
   thumbnailUrl: string;
@@ -201,6 +204,7 @@ function buildInitialFields(
       destinationLocationId: l1,
       durationDays: "",
       basePrice: "",
+      discountPercent: "",
       singleRoomSupplement: "",
       maxPeople: "",
       thumbnailUrl: "",
@@ -222,6 +226,10 @@ function buildInitialFields(
     durationDays:
       initial.durationDays != null ? String(initial.durationDays) : "",
     basePrice: initial.basePrice != null ? String(initial.basePrice) : "",
+    discountPercent:
+      initial.discountPercent != null && initial.discountPercent > 0
+        ? String(initial.discountPercent)
+        : "",
     singleRoomSupplement:
       initial.singleRoomSupplement != null
         ? String(initial.singleRoomSupplement)
@@ -312,6 +320,14 @@ export function TourForm({
       cancelled = true;
     };
   }, []);
+  const { toastSuccess, toastError } = useAdminToast();
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant: "danger" | "primary";
+    onConfirm: () => Promise<void>;
+  } | null>(null);
   const [fields, setFields] = useState<Fields>(() =>
     buildInitialFields(initialDetail, locations),
   );
@@ -360,6 +376,13 @@ export function TourForm({
 
   // Transports
   const [localTransports, setLocalTransports] = useState<TourTransport[]>([]);
+  const [transportFilterQuery, setTransportFilterQuery] = useState("");
+  const [transportFilterVehicle, setTransportFilterVehicle] = useState("");
+  const [scheduleFilterQuery, setScheduleFilterQuery] = useState("");
+  const [scheduleFilterStatus, setScheduleFilterStatus] = useState("");
+  const [schedulePage, setSchedulePage] = useState(1);
+  const [itineraryFilterQuery, setItineraryFilterQuery] = useState("");
+  const [itineraryPage, setItineraryPage] = useState(1);
   const [transportDrafts, setTransportDrafts] = useState<TransportDraft[]>([]);
   const [editingTransportId, setEditingTransportId] = useState<number | null>(null);
   const [transportEditDraft, setTransportEditDraft] = useState<TransportDraft>(emptyTransportDraft());
@@ -510,6 +533,12 @@ export function TourForm({
         nextFieldErrors.basePrice = "Giá cơ bản không được âm.";
       }
     }
+    if (fields.discountPercent.trim()) {
+      const dp = Number(fields.discountPercent);
+      if (!Number.isFinite(dp) || dp < 0 || dp > 99) {
+        nextFieldErrors.discountPercent = "Giảm giá tour (%) phải từ 0 đến 99.";
+      }
+    }
     if (fields.maxPeople.trim()) {
       const mp = Number(fields.maxPeople);
       if (!Number.isFinite(mp) || Math.floor(mp) !== mp || mp < 1) {
@@ -635,6 +664,10 @@ export function TourForm({
             ? Number(fields.durationDays)
             : undefined,
           basePrice: fields.basePrice ? Number(fields.basePrice) : undefined,
+          discountPercent:
+            fields.discountPercent && Number(fields.discountPercent) > 0
+              ? Number(fields.discountPercent)
+              : null,
           singleRoomSupplement: fields.singleRoomSupplement
             ? Number(fields.singleRoomSupplement)
             : undefined,
@@ -656,9 +689,12 @@ export function TourForm({
         };
         const res = await createTour(body);
         if (!res.ok) {
-          setErr(errorMessage(res.body, res.status));
+          const msg = errorMessage(res.body, res.status);
+          setErr(msg);
+          toastError(msg);
           return;
         }
+        toastSuccess("Đã tạo tour mới thành công.");
         if (onSavedToList) {
           onSavedToList();
         } else {
@@ -679,6 +715,10 @@ export function TourForm({
           ? Number(fields.durationDays)
           : null,
         basePrice: fields.basePrice ? Number(fields.basePrice) : null,
+        discountPercent:
+          fields.discountPercent && Number(fields.discountPercent) > 0
+            ? Number(fields.discountPercent)
+            : null,
         singleRoomSupplement: fields.singleRoomSupplement
           ? Number(fields.singleRoomSupplement)
           : null,
@@ -695,9 +735,12 @@ export function TourForm({
       };
       const res = await updateTour(tourId, body);
       if (!res.ok) {
-        setErr(errorMessage(res.body, res.status));
+        const msg = errorMessage(res.body, res.status);
+        setErr(msg);
+        toastError(msg);
         return;
       }
+      toastSuccess("Đã cập nhật thông tin tour.");
 
       // ADMIN EDIT: Update Tour (basic fields) trước,
       // sau đó tạo schedule/itinerary mới qua các endpoint riêng.
@@ -827,34 +870,40 @@ export function TourForm({
         prev.map((x) => (x.id === scheduleId ? res.data : x)),
       );
       setEditingScheduleId(null);
+      toastSuccess("Đã cập nhật lịch khởi hành.");
     } finally {
       setMutating(false);
     }
   }
 
-  async function handleDeleteSchedule(scheduleId: number) {
-    if (mutating) return;
-    if (
-      !window.confirm(
-        "Xóa lịch khởi hành này? Hành động này không thể hoàn tác.",
-      )
-    ) {
-      return;
-    }
-
+  async function executeDeleteSchedule(scheduleId: number) {
     setErr(null);
     setMutating(true);
     try {
       const res = await removeTourSchedule(scheduleId);
       if (!res.ok) {
-        setErr(errorMessage(res.body, res.status));
+        const msg = errorMessage(res.body, res.status);
+        setErr(msg);
+        toastError(msg);
         return;
       }
       setLocalSchedules((prev) => prev.filter((x) => x.id !== scheduleId));
       if (editingScheduleId === scheduleId) setEditingScheduleId(null);
+      toastSuccess("Đã xóa lịch khởi hành.");
     } finally {
       setMutating(false);
     }
+  }
+
+  function handleDeleteSchedule(scheduleId: number) {
+    if (mutating) return;
+    setPendingConfirm({
+      title: "Xác nhận xóa lịch khởi hành",
+      message: "Xóa lịch khởi hành này? Hành động này không thể hoàn tác.",
+      confirmLabel: "Xóa lịch",
+      variant: "danger",
+      onConfirm: () => executeDeleteSchedule(scheduleId),
+    });
   }
 
   async function handleUpdateItinerary(itineraryId: number) {
@@ -884,36 +933,40 @@ export function TourForm({
         prev.map((x) => (x.id === itineraryId ? res.data : x)),
       );
       setEditingItineraryId(null);
+      toastSuccess("Đã cập nhật lịch trình.");
     } finally {
       setMutating(false);
     }
   }
 
-  async function handleDeleteItinerary(itineraryId: number) {
-    if (mutating) return;
-    if (
-      !window.confirm(
-        "Xóa lịch trình này? Hành động này không thể hoàn tác.",
-      )
-    ) {
-      return;
-    }
-
+  async function executeDeleteItinerary(itineraryId: number) {
     setErr(null);
     setMutating(true);
     try {
       const res = await removeTourItinerary(itineraryId);
       if (!res.ok) {
-        setErr(errorMessage(res.body, res.status));
+        const msg = errorMessage(res.body, res.status);
+        setErr(msg);
+        toastError(msg);
         return;
       }
-      setLocalItineraries((prev) =>
-        prev.filter((x) => x.id !== itineraryId),
-      );
+      setLocalItineraries((prev) => prev.filter((x) => x.id !== itineraryId));
       if (editingItineraryId === itineraryId) setEditingItineraryId(null);
+      toastSuccess("Đã xóa lịch trình.");
     } finally {
       setMutating(false);
     }
+  }
+
+  function handleDeleteItinerary(itineraryId: number) {
+    if (mutating) return;
+    setPendingConfirm({
+      title: "Xác nhận xóa lịch trình",
+      message: "Xóa lịch trình này? Hành động này không thể hoàn tác.",
+      confirmLabel: "Xóa lịch trình",
+      variant: "danger",
+      onConfirm: () => executeDeleteItinerary(itineraryId),
+    });
   }
 
   // ---------- Transport handlers ----------
@@ -981,24 +1034,40 @@ export function TourForm({
       if (!res.ok) { setErr(errorMessage(res.body, res.status)); return; }
       setLocalTransports((prev) => prev.map((x) => x.id === transportId ? res.data : x));
       setEditingTransportId(null);
+      toastSuccess("Đã cập nhật chặng vận chuyển.");
     } finally {
       setMutating(false);
     }
   }
 
-  async function handleDeleteTransport(transportId: number) {
-    if (mutating) return;
-    if (!window.confirm("Xóa chặng vận chuyển này?")) return;
+  async function executeDeleteTransport(transportId: number) {
     setErr(null);
     setMutating(true);
     try {
       const res = await removeTourTransport(transportId);
-      if (!res.ok) { setErr(errorMessage(res.body, res.status)); return; }
+      if (!res.ok) {
+        const msg = errorMessage(res.body, res.status);
+        setErr(msg);
+        toastError(msg);
+        return;
+      }
       setLocalTransports((prev) => prev.filter((x) => x.id !== transportId));
       if (editingTransportId === transportId) setEditingTransportId(null);
+      toastSuccess("Đã xóa chặng vận chuyển.");
     } finally {
       setMutating(false);
     }
+  }
+
+  function handleDeleteTransport(transportId: number) {
+    if (mutating) return;
+    setPendingConfirm({
+      title: "Xác nhận xóa chặng vận chuyển",
+      message: "Bạn có chắc muốn xóa chặng vận chuyển này?",
+      confirmLabel: "Xóa chặng",
+      variant: "danger",
+      onConfirm: () => executeDeleteTransport(transportId),
+    });
   }
 
   // ---------- Accommodation handlers ----------
@@ -1030,27 +1099,43 @@ export function TourForm({
       ));
       setAddingAccomForItinerary(null);
       setAccomDraft(emptyAccommodationDraft());
+      toastSuccess("Đã thêm lưu trú.");
     } finally {
       setMutating(false);
     }
   }
 
-  async function handleDeleteAccommodation(itineraryId: number, accommodationId: number) {
-    if (mutating) return;
-    if (!window.confirm("Xóa khách sạn này?")) return;
+  async function executeDeleteAccommodation(itineraryId: number, accommodationId: number) {
     setErr(null);
     setMutating(true);
     try {
       const res = await removeItineraryAccommodation(accommodationId);
-      if (!res.ok) { setErr(errorMessage(res.body, res.status)); return; }
+      if (!res.ok) {
+        const msg = errorMessage(res.body, res.status);
+        setErr(msg);
+        toastError(msg);
+        return;
+      }
       setLocalItineraries((prev) => prev.map((it) =>
         it.id === itineraryId
           ? { ...it, accommodations: (it.accommodations ?? []).filter((a) => a.id !== accommodationId) }
           : it
       ));
+      toastSuccess("Đã xóa khách sạn.");
     } finally {
       setMutating(false);
     }
+  }
+
+  function handleDeleteAccommodation(itineraryId: number, accommodationId: number) {
+    if (mutating) return;
+    setPendingConfirm({
+      title: "Xác nhận xóa lưu trú",
+      message: "Bạn có chắc muốn xóa khách sạn này?",
+      confirmLabel: "Xóa khách sạn",
+      variant: "danger",
+      onConfirm: () => executeDeleteAccommodation(itineraryId, accommodationId),
+    });
   }
 
   // ---------- Meal handlers ----------
@@ -1075,27 +1160,43 @@ export function TourForm({
       ));
       setAddingMealForItinerary(null);
       setMealDraft(emptyMealDraft());
+      toastSuccess("Đã thêm bữa ăn.");
     } finally {
       setMutating(false);
     }
   }
 
-  async function handleDeleteMeal(itineraryId: number, mealId: number) {
-    if (mutating) return;
-    if (!window.confirm("Xóa bữa ăn này?")) return;
+  async function executeDeleteMeal(itineraryId: number, mealId: number) {
     setErr(null);
     setMutating(true);
     try {
       const res = await removeItineraryMeal(mealId);
-      if (!res.ok) { setErr(errorMessage(res.body, res.status)); return; }
+      if (!res.ok) {
+        const msg = errorMessage(res.body, res.status);
+        setErr(msg);
+        toastError(msg);
+        return;
+      }
       setLocalItineraries((prev) => prev.map((it) =>
         it.id === itineraryId
           ? { ...it, meals: (it.meals ?? []).filter((m) => m.id !== mealId) }
           : it
       ));
+      toastSuccess("Đã xóa bữa ăn.");
     } finally {
       setMutating(false);
     }
+  }
+
+  function handleDeleteMeal(itineraryId: number, mealId: number) {
+    if (mutating) return;
+    setPendingConfirm({
+      title: "Xác nhận xóa bữa ăn",
+      message: "Bạn có chắc muốn xóa bữa ăn này?",
+      confirmLabel: "Xóa bữa ăn",
+      variant: "danger",
+      onConfirm: () => executeDeleteMeal(itineraryId, mealId),
+    });
   }
 
   async function saveNewSchedulesOnly() {
@@ -1224,7 +1325,7 @@ export function TourForm({
     locations.length === 0;
 
   return (
-    <form noValidate className="mx-auto max-w-3xl space-y-6" onSubmit={onSubmit}>
+    <form noValidate className="w-full space-y-6" onSubmit={onSubmit}>
       <Link
         href="/tours"
         className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-sky-600"
@@ -1287,6 +1388,24 @@ export function TourForm({
             }
           />
         </div>
+        {mode === "edit" && initialDetail?.id != null ? (
+          <div>
+            <label className="mb-1.5 block text-sm text-slate-600">
+              Mã tour
+            </label>
+            <input
+              type="text"
+              disabled
+              readOnly
+              value={
+                initialDetail.slug?.trim()
+                  ? initialDetail.slug.trim().toUpperCase()
+                  : `TB${String(initialDetail.id).padStart(5, "0")}`
+              }
+              className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2.5 font-mono text-sm font-semibold text-slate-600"
+            />
+          </div>
+        ) : null}
         <div>
           <label className="mb-1.5 block text-sm text-slate-600">Slug</label>
           <input
@@ -1348,6 +1467,71 @@ export function TourForm({
           ) : (
             <p className="mt-1 text-xs text-slate-400">
               Quy tắc tự động: Trẻ em (2–11t) = 50% giá · Em bé (&lt;2t) = 0đ
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm text-slate-600">
+            Giảm giá tour (%)
+          </label>
+          <input
+            type="number"
+            min={0}
+            max={99}
+            step="1"
+            value={fields.discountPercent}
+            onChange={(e) => {
+              const val = e.target.value;
+              const num = Number(val);
+              const validDiscount = Number.isFinite(num) && num > 0 && num <= 99;
+              setFields((prev) => ({
+                ...prev,
+                discountPercent: val,
+                isFeatured: validDiscount ? prev.isFeatured : false,
+              }));
+            }}
+            placeholder="0 (tối đa 99%)"
+            className={`w-full rounded-lg border bg-white px-3 py-2.5 text-slate-900 ${
+              fieldErrors.discountPercent ||
+              (fields.discountPercent.trim() !== "" &&
+                (Number(fields.discountPercent) < 0 ||
+                  Number(fields.discountPercent) > 99 ||
+                  !Number.isFinite(Number(fields.discountPercent))))
+                ? "border-red-400"
+                : "border-slate-200"
+            }`}
+          />
+          {fieldErrors.discountPercent ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.discountPercent}
+            </p>
+          ) : fields.discountPercent.trim() !== "" &&
+            (Number(fields.discountPercent) < 0 ||
+              Number(fields.discountPercent) > 99 ||
+              !Number.isFinite(Number(fields.discountPercent))) ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              Giảm giá tour (%) chỉ hợp lệ từ 0% đến 99%.
+            </p>
+          ) : fields.discountPercent &&
+          Number(fields.discountPercent) > 0 &&
+          Number(fields.discountPercent) <= 99 &&
+          fields.basePrice &&
+          Number(fields.basePrice) > 0 ? (
+            <p className="mt-1 text-xs text-rose-600">
+              Giá sau giảm:{" "}
+              <strong>
+                {new Intl.NumberFormat("vi-VN").format(
+                  Math.round(
+                    Number(fields.basePrice) *
+                      (1 - Number(fields.discountPercent) / 100),
+                  ),
+                )}
+                đ
+              </strong>
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-slate-400">
+              Chỉ tour đang giảm giá (1% – 99%) mới được bật Tour nổi bật.
             </p>
           )}
         </div>
@@ -1621,12 +1805,30 @@ export function TourForm({
             <input
               id="isFeatured"
               type="checkbox"
-              checked={fields.isFeatured}
+              disabled={
+                !(
+                  Number(fields.discountPercent) > 0 &&
+                  Number(fields.discountPercent) <= 99
+                )
+              }
+              checked={
+                fields.isFeatured &&
+                Number(fields.discountPercent) > 0 &&
+                Number(fields.discountPercent) <= 99
+              }
               onChange={(e) => set("isFeatured", e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 bg-white"
+              className="h-4 w-4 rounded border-slate-300 bg-white disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <label htmlFor="isFeatured" className="text-sm text-slate-700">
-              Tour nổi bật (trang chủ, /tours?featured=true)
+            <label
+              htmlFor="isFeatured"
+              className={`text-sm ${
+                Number(fields.discountPercent) > 0 &&
+                Number(fields.discountPercent) <= 99
+                  ? "text-slate-700"
+                  : "text-slate-400"
+              }`}
+            >
+              Tour nổi bật (trang chủ, /tours?featured=true — yêu cầu giảm giá 1% – 99%)
             </label>
           </div>
         </div>
@@ -1634,11 +1836,56 @@ export function TourForm({
 
       {mode === "edit" && localTransports.length > 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-800">
-            Chặng vận chuyển hiện có
-          </h2>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-sm font-semibold text-slate-800">
+              Chặng vận chuyển hiện có
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={transportFilterQuery}
+                onChange={(e) => setTransportFilterQuery(e.target.value)}
+                placeholder="Lọc điểm đi/đến, đơn vị..."
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
+              />
+              <select
+                value={transportFilterVehicle}
+                onChange={(e) => setTransportFilterVehicle(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
+              >
+                <option value="">Tất cả phương tiện</option>
+                {Object.entries(VEHICLE_TYPE_LABELS).map(([k, lbl]) => (
+                  <option key={k} value={k}>
+                    {lbl}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
           <div className="mt-3 space-y-2">
-            {localTransports.map((tr) => (
+            {localTransports
+              .filter((tr) => {
+                if (
+                  transportFilterVehicle &&
+                  tr.vehicleType !== transportFilterVehicle
+                ) {
+                  return false;
+                }
+                const q = transportFilterQuery.trim().toLowerCase();
+                if (!q) return true;
+                const hay = [
+                  tr.departurePoint,
+                  tr.arrivalPoint,
+                  tr.vehicleDetail,
+                  tr.supplier?.name,
+                  `chặng ${tr.legOrder}`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+                  .toLowerCase();
+                return hay.includes(q);
+              })
+              .map((tr) => (
               <div
                 key={tr.id}
                 className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
@@ -1687,81 +1934,208 @@ export function TourForm({
 
       {mode === "edit" &&
       (localSchedules.length > 0 || localItineraries.length > 0) ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-800">
-              Lịch khởi hành hiện có
-            </h2>
-            <div className="mt-3 space-y-3">
-              {localSchedules.length ? (
-                localSchedules.map((s) => (
-                  <div
-                    key={s.id}
-                    className="rounded-lg border border-slate-200 bg-white p-3"
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-sm font-semibold text-slate-800">
+                Lịch khởi hành hiện có ({localSchedules.length})
+              </h2>
+              {localSchedules.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={scheduleFilterQuery}
+                    onChange={(e) => {
+                      setScheduleFilterQuery(e.target.value);
+                      setSchedulePage(1);
+                    }}
+                    placeholder="Lọc ngày, giá..."
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
+                  />
+                  <select
+                    value={scheduleFilterStatus}
+                    onChange={(e) => {
+                      setScheduleFilterStatus(e.target.value);
+                      setSchedulePage(1);
+                    }}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="text-sm font-medium text-slate-900">
-                          {formatDateTimeVi(s.startDate)} -{" "}
-                          {formatDateTimeVi(s.endDate)}
-                        </div>
-                        <div className="mt-1 text-xs text-slate-600">
-                          Chỗ:{" "}
-                          {s.availableSeats != null
-                            ? String(s.availableSeats)
-                            : "—"}{" "}
-                          / Đã đặt:{" "}
-                          {s.bookedSeats != null
-                            ? String(s.bookedSeats)
-                            : "—"}{" "}
-                          {s.priceOverride != null
-                            ? `| Giá override: ${s.priceOverride}`
-                            : ""}
-                        </div>
-                        {s.status ? (
-                          <div className="mt-1 text-xs text-slate-600">
-                            Trạng thái: {s.status}
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="OPEN">OPEN</option>
+                    <option value="CLOSED">CLOSED</option>
+                  </select>
+                </div>
+              ) : null}
+            </div>
+            <div className="mt-3 space-y-3">
+              {(() => {
+                const filteredSchedules = localSchedules.filter((s) => {
+                  if (scheduleFilterStatus && (s.status ?? "") !== scheduleFilterStatus) {
+                    return false;
+                  }
+                  const q = scheduleFilterQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  const hay = [
+                    formatDateTimeVi(s.startDate),
+                    formatDateTimeVi(s.endDate),
+                    s.priceOverride != null ? String(s.priceOverride) : "",
+                    s.status ?? "",
+                  ]
+                    .join(" ")
+                    .toLowerCase();
+                  return hay.includes(q);
+                });
+                const schedPageSize = 5;
+                const schedTotalPages = Math.max(1, Math.ceil(filteredSchedules.length / schedPageSize));
+                const safeSchedPage = Math.min(schedulePage, schedTotalPages);
+                const pagedSchedules = filteredSchedules.slice(
+                  (safeSchedPage - 1) * schedPageSize,
+                  safeSchedPage * schedPageSize,
+                );
+                if (!filteredSchedules.length) {
+                  return (
+                    <p className="text-sm text-slate-500">
+                      {localSchedules.length ? "Không có lịch khởi hành phù hợp bộ lọc." : "Chưa có lịch khởi hành."}
+                    </p>
+                  );
+                }
+                return (
+                  <>
+                    {pagedSchedules.map((s) => (
+                      <div
+                        key={s.id}
+                        className="rounded-lg border border-slate-200 bg-white p-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="text-sm font-medium text-slate-900">
+                              {formatDateTimeVi(s.startDate)} -{" "}
+                              {formatDateTimeVi(s.endDate)}
+                            </div>
+                            <div className="mt-1 text-xs text-slate-600">
+                              Chỗ:{" "}
+                              {s.availableSeats != null
+                                ? String(s.availableSeats)
+                                : "—"}{" "}
+                              / Đã đặt:{" "}
+                              {s.bookedSeats != null
+                                ? String(s.bookedSeats)
+                                : "—"}{" "}
+                              {s.priceOverride != null
+                                ? `| Giá override: ${s.priceOverride}`
+                                : ""}
+                            </div>
+                            {s.status ? (
+                              <div className="mt-1 text-xs text-slate-600">
+                                Trạng thái: {s.status}
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
+                          <div className="flex flex-col gap-2">
+                            <button
+                              type="button"
+                              onClick={() => beginEditSchedule(s)}
+                              disabled={mutating}
+                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              Sửa
+                            </button>
+                            {(s.bookedSeats ?? 0) === 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteSchedule(s.id)}
+                                disabled={mutating}
+                                className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
+                              >
+                                Xóa
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex flex-col gap-2">
-                        <button
-                          type="button"
-                          onClick={() => beginEditSchedule(s)}
-                          disabled={mutating}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                        >
-                          Sửa
-                        </button>
-                        {(s.bookedSeats ?? 0) === 0 ? (
+                    ))}
+                    {schedTotalPages > 1 ? (
+                      <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-600">
+                        <span>
+                          Trang {safeSchedPage} / {schedTotalPages} ({filteredSchedules.length} lịch)
+                        </span>
+                        <div className="flex gap-1.5">
                           <button
                             type="button"
-                            onClick={() => void handleDeleteSchedule(s.id)}
-                            disabled={mutating}
-                            className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            disabled={safeSchedPage <= 1}
+                            onClick={() => setSchedulePage(Math.max(1, safeSchedPage - 1))}
+                            className="rounded border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
                           >
-                            Xóa
+                            Trước
                           </button>
-                        ) : null}
+                          <button
+                            type="button"
+                            disabled={safeSchedPage >= schedTotalPages}
+                            onClick={() => setSchedulePage(Math.min(schedTotalPages, safeSchedPage + 1))}
+                            className="rounded border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            Sau
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-slate-500">
-                  Chưa có lịch khởi hành.
-                </p>
-              )}
+                    ) : null}
+                  </>
+                );
+              })()}
             </div>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-800">
-              Lịch trình hiện có
-            </h2>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-sm font-semibold text-slate-800">
+                Lịch trình hiện có ({localItineraries.length})
+              </h2>
+              {localItineraries.length > 0 ? (
+                <input
+                  type="text"
+                  value={itineraryFilterQuery}
+                  onChange={(e) => {
+                    setItineraryFilterQuery(e.target.value);
+                    setItineraryPage(1);
+                  }}
+                  placeholder="Lọc theo ngày, tiêu đề..."
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
+                />
+              ) : null}
+            </div>
             <div className="mt-3 space-y-3">
-              {localItineraries.length ? (
-                localItineraries.map((it) => (
+              {(() => {
+                const filteredItineraries = localItineraries.filter((it) => {
+                  const q = itineraryFilterQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  const hay = [
+                    `ngày ${it.dayNumber}`,
+                    String(it.dayNumber),
+                    it.title,
+                    it.description,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+                  return hay.includes(q);
+                });
+                const itinPageSize = 5;
+                const itinTotalPages = Math.max(1, Math.ceil(filteredItineraries.length / itinPageSize));
+                const safeItinPage = Math.min(itineraryPage, itinTotalPages);
+                const pagedItineraries = filteredItineraries.slice(
+                  (safeItinPage - 1) * itinPageSize,
+                  safeItinPage * itinPageSize,
+                );
+                if (!filteredItineraries.length) {
+                  return (
+                    <p className="text-sm text-slate-500">
+                      {localItineraries.length ? "Không có lịch trình phù hợp bộ lọc." : "Chưa có lịch trình."}
+                    </p>
+                  );
+                }
+                return (
+                  <>
+                    {pagedItineraries.map((it) => (
                   <div
                     key={it.id}
                     className="rounded-lg border border-slate-200 bg-white p-3"
@@ -1902,12 +2276,35 @@ export function TourForm({
                       )}
                     </div>
                   </div>
-                ))
-              ) : (
-                <p className="text-sm text-slate-500">
-                  Chưa có lịch trình.
-                </p>
-              )}
+                    ))}
+                    {itinTotalPages > 1 ? (
+                      <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-600">
+                        <span>
+                          Trang {safeItinPage} / {itinTotalPages} ({filteredItineraries.length} ngày)
+                        </span>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={safeItinPage <= 1}
+                            onClick={() => setItineraryPage(Math.max(1, safeItinPage - 1))}
+                            className="rounded border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            Trước
+                          </button>
+                          <button
+                            type="button"
+                            disabled={safeItinPage >= itinTotalPages}
+                            onClick={() => setItineraryPage(Math.min(itinTotalPages, safeItinPage + 1))}
+                            className="rounded border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            Sau
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -2217,20 +2614,16 @@ export function TourForm({
               Lịch khởi hành (tạo mới)
             </h2>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void saveNewSchedulesOnly()}
-                disabled={
-                  saving ||
-                  savingNewSchedules ||
-                  mutating ||
-                  mode !== "edit" ||
-                  tourId == null
-                }
-                className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-              >
-                {savingNewSchedules ? "Đang lưu…" : "Lưu"}
-              </button>
+              {mode === "edit" && tourId != null ? (
+                <button
+                  type="button"
+                  onClick={() => void saveNewSchedulesOnly()}
+                  disabled={saving || savingNewSchedules || mutating}
+                  className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {savingNewSchedules ? "Đang lưu…" : "Lưu"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() =>
@@ -2419,20 +2812,16 @@ export function TourForm({
               Lịch trình (tạo mới)
             </h2>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void saveNewItinerariesOnly()}
-                disabled={
-                  saving ||
-                  savingNewItineraries ||
-                  mutating ||
-                  mode !== "edit" ||
-                  tourId == null
-                }
-                className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-              >
-                {savingNewItineraries ? "Đang lưu…" : "Lưu"}
-              </button>
+              {mode === "edit" && tourId != null ? (
+                <button
+                  type="button"
+                  onClick={() => void saveNewItinerariesOnly()}
+                  disabled={saving || savingNewItineraries || mutating}
+                  className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {savingNewItineraries ? "Đang lưu…" : "Lưu"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() =>
@@ -3066,6 +3455,20 @@ export function TourForm({
           Hủy
         </Link>
       </div>
+
+      <AdminConfirmModal
+        open={pendingConfirm != null}
+        title={pendingConfirm?.title ?? ""}
+        message={pendingConfirm?.message ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        variant={pendingConfirm?.variant ?? "primary"}
+        loading={mutating || saving}
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          void pendingConfirm.onConfirm().finally(() => setPendingConfirm(null));
+        }}
+        onClose={() => setPendingConfirm(null)}
+      />
     </form>
   );
 }

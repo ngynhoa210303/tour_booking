@@ -417,6 +417,7 @@ export class BookingService {
             id: true,
             name: true,
             basePrice: true,
+            discountPercent: true,
             childPrice: true,
             infantPrice: true,
             singleRoomSupplement: true,
@@ -448,8 +449,14 @@ export class BookingService {
       assertAgeMatchesCategory(p.ageCategory, dob, tourStartUtc)
     }
 
-    const unitPrice =
-      num(schedule.priceOverride) ?? num(schedule.tour.basePrice) ?? null
+    const rawBasePrice = num(schedule.tour.basePrice)
+    const discountPct =
+      num((schedule.tour as { discountPercent?: unknown }).discountPercent) ?? 0
+    const discountedBase =
+      rawBasePrice != null && discountPct > 0
+        ? Math.round(rawBasePrice * (1 - discountPct / 100))
+        : rawBasePrice
+    const unitPrice = num(schedule.priceOverride) ?? discountedBase ?? null
     if (unitPrice == null) {
       throw new BadRequestException(
         'Tour chưa có giá (basePrice / priceOverride). Vui lòng cập nhật trước khi đặt.',
@@ -489,23 +496,6 @@ export class BookingService {
       0,
       Math.round(subtotalBeforeDiscount - discountAmount),
     )
-
-    const normalizedContactEmail = body.contact.email.trim().toLowerCase()
-    const duplicateActiveBooking = await this.prisma.booking.findFirst({
-      where: {
-        ...(userId != null
-          ? { userId }
-          : { userId: { equals: null }, contactEmail: normalizedContactEmail }),
-        tourScheduleId: body.tourScheduleId,
-        status: { in: ['PENDING', 'CONFIRMED'] },
-      },
-      select: { id: true, status: true },
-    })
-    if (duplicateActiveBooking) {
-      throw new BadRequestException(
-        `Bạn đã có booking ${duplicateActiveBooking.status} cho lịch này (BK-${duplicateActiveBooking.id})`,
-      )
-    }
 
     const bookingId = await this.prisma.$transaction(async (tx) => {
       const liveSchedule = await tx.tourSchedule.findUnique({
@@ -577,6 +567,13 @@ export class BookingService {
     })
 
     const row = await this.getBookingRowById(bookingId)
+    const code = `TBK${String(bookingId).padStart(6, '0')}`
+    void this.notificationService
+      .notifyAdmins({
+        title: 'Đơn đặt tour mới',
+        content: `Khách ${body.contact.fullName} vừa đặt ${code} (${row.schedule.tour.name}) - ${totalPeople} khách.`,
+      })
+      .catch(() => {})
     return {
       ...this.mapBooking(row),
       linkedExistingAccount,
@@ -618,6 +615,13 @@ export class BookingService {
       },
       include: bookingInclude,
     })
+    const code = `TBK${String(updated.id).padStart(6, '0')}`
+    void this.notificationService
+      .notifyAdmins({
+        title: 'Yêu cầu hủy tour',
+        content: `Đơn ${code} (${updated.schedule.tour.name}) có yêu cầu hủy từ khách hàng.`,
+      })
+      .catch(() => {})
     return this.mapBooking(updated)
   }
 

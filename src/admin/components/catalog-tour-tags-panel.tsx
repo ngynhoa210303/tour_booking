@@ -18,6 +18,8 @@ import {
   updateTourTag,
 } from "@/lib/admin-api";
 import { AdminPagination } from "@/components/admin-pagination";
+import { AdminConfirmModal } from "@/components/admin-confirm-modal";
+import { useAdminToast } from "@/components/admin-toast";
 import { errorMessage } from "@/lib/format";
 
 const ORANGE = "#ff6600";
@@ -49,9 +51,13 @@ function exportTagsToCsv(tags: TourTagRow[]) {
 }
 
 export function CatalogTourTagsPanel() {
+  const { toastSuccess, toastError } = useAdminToast();
   const [rows, setRows] = useState<TourTagRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tagErr, setTagErr] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [confirmDeleteRow, setConfirmDeleteRow] = useState<TourTagRow | null>(null);
+  const [confirmEditOpen, setConfirmEditOpen] = useState(false);
   const [qInput, setQInput] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
 
@@ -119,13 +125,8 @@ export function CatalogTourTagsPanel() {
     setTagErr(null);
   }
 
-  async function submitForm(e: React.FormEvent) {
-    e.preventDefault();
+  async function executeSave() {
     const name = formName.trim();
-    if (!name) {
-      setTagErr("Nhập tên danh mục.");
-      return;
-    }
     const descTrim = formDesc.trim();
     const description = descTrim === "" ? null : descTrim;
 
@@ -135,19 +136,29 @@ export function CatalogTourTagsPanel() {
       if (formMode === "add") {
         const res = await createTourTag({ name, description });
         if (!res.ok) {
-          setTagErr(errorMessage(res.body, res.status));
+          const msg = errorMessage(res.body, res.status);
+          setTagErr(msg);
+          toastError(msg);
           return;
         }
+        setSuccessMsg(`Đã thêm danh mục "${name}".`);
+        toastSuccess(`Đã thêm danh mục "${name}".`);
       } else if (editId != null) {
         const res = await updateTourTag(editId, {
           name,
           description,
         });
         if (!res.ok) {
-          setTagErr(errorMessage(res.body, res.status));
+          const msg = errorMessage(res.body, res.status);
+          setTagErr(msg);
+          toastError(msg);
           return;
         }
+        setSuccessMsg(`Đã cập nhật danh mục "${name}".`);
+        toastSuccess(`Đã cập nhật danh mục "${name}".`);
       }
+      setTimeout(() => setSuccessMsg(null), 4000);
+      setConfirmEditOpen(false);
       setFormOpen(false);
       await loadTags();
     } finally {
@@ -155,22 +166,35 @@ export function CatalogTourTagsPanel() {
     }
   }
 
-  async function handleDelete(row: TourTagRow) {
-    if (
-      !window.confirm(
-        `Xóa danh mục "${row.name}"? Các tour đang gắn sẽ bỏ liên kết với danh mục này.`,
-      )
-    ) {
+  async function submitForm(e: React.FormEvent) {
+    e.preventDefault();
+    const name = formName.trim();
+    if (!name) {
+      setTagErr("Nhập tên danh mục.");
       return;
     }
+    if (formMode === "edit") {
+      setConfirmEditOpen(true);
+      return;
+    }
+    await executeSave();
+  }
+
+  async function handleDelete(row: TourTagRow) {
     setDeletingId(row.id);
     setTagErr(null);
     const res = await deleteTourTag(row.id);
     setDeletingId(null);
     if (!res.ok) {
-      setTagErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setTagErr(msg);
+      toastError(msg);
       return;
     }
+    setConfirmDeleteRow(null);
+    setSuccessMsg(`Đã xóa danh mục "${row.name}".`);
+    toastSuccess(`Đã xóa danh mục "${row.name}".`);
+    setTimeout(() => setSuccessMsg(null), 4000);
     await loadTags();
   }
 
@@ -211,6 +235,12 @@ export function CatalogTourTagsPanel() {
             </div>
           </div>
         </div>
+
+        {successMsg ? (
+          <div className="mx-5 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            {successMsg}
+          </div>
+        ) : null}
 
         {tagErr ? (
           <div className="mx-5 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -298,7 +328,7 @@ export function CatalogTourTagsPanel() {
                               <button
                                 type="button"
                                 disabled={deletingId === row.id}
-                                onClick={() => handleDelete(row)}
+                                onClick={() => setConfirmDeleteRow(row)}
                                 className="inline-flex rounded-lg p-2 text-[#ff6600] transition hover:bg-orange-50 disabled:opacity-50"
                                 aria-label="Xóa"
                                 title="Xóa"
@@ -430,7 +460,13 @@ export function CatalogTourTagsPanel() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            {tagErr ? (
+            {successMsg ? (
+          <div className="mx-5 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            {successMsg}
+          </div>
+        ) : null}
+
+        {tagErr ? (
               <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
                 {tagErr}
               </div>
@@ -480,6 +516,29 @@ export function CatalogTourTagsPanel() {
           </form>
         </div>
       ) : null}
+
+      <AdminConfirmModal
+        open={confirmEditOpen}
+        title="Xác nhận cập nhật danh mục"
+        message={`Bạn có chắc muốn lưu thay đổi cho danh mục "${formName.trim()}"?`}
+        confirmLabel="Xác nhận lưu"
+        loading={saving}
+        onConfirm={() => void executeSave()}
+        onClose={() => setConfirmEditOpen(false)}
+      />
+
+      <AdminConfirmModal
+        open={confirmDeleteRow != null}
+        title="Xác nhận xóa danh mục"
+        message={`Bạn có chắc muốn xóa danh mục "${confirmDeleteRow?.name ?? ""}"? Các tour đang gắn sẽ bỏ liên kết với danh mục này.`}
+        confirmLabel="Xóa danh mục"
+        variant="danger"
+        loading={deletingId != null}
+        onConfirm={() => {
+          if (confirmDeleteRow) void handleDelete(confirmDeleteRow);
+        }}
+        onClose={() => setConfirmDeleteRow(null)}
+      />
     </div>
   );
 }

@@ -39,6 +39,7 @@ export function FavoritesToolbar({ provinceId, tourCount, sortBy }: FavoritesToo
 
   function navigateSort(next: ToolbarSortKey) {
     const qs = new URLSearchParams(searchParams.toString());
+    qs.delete("page");
     if (next === "all") qs.delete("sortBy");
     else qs.set("sortBy", next);
     const q = qs.toString();

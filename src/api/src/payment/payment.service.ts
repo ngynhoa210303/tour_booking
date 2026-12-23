@@ -494,22 +494,11 @@ export class PaymentService {
           return
         }
 
-        const b = await tx.booking.updateMany({
-          where: { id: booking.id, status: 'PENDING' },
-          data: { status: 'CONFIRMED' },
-        })
-        if (b.count === 1) {
-          await tx.bookingStatusHistory.create({
-            data: {
-              bookingId: booking.id,
-              oldStatus: 'PENDING',
-              newStatus: 'CONFIRMED',
-            },
-          })
+        if (booking.status === 'PENDING' || booking.status === 'CONFIRMED') {
           shouldSendMail = true
         } else {
           this.log.warn(
-            `Thanh toán #${payment.id} đã SUCCESS nhưng booking #${booking.id} không còn PENDING — không gửi email, cần xử lý thủ công`,
+            `Thanh toán #${payment.id} đã SUCCESS nhưng booking #${booking.id} ở trạng thái ${booking.status} — không gửi email, cần xử lý thủ công`,
           )
         }
       })
@@ -542,16 +531,24 @@ export class PaymentService {
         })
     }
 
-    if (shouldSendMail && booking.userId != null) {
+    if (shouldSendMail) {
       const code = `TBK${String(booking.id).padStart(6, '0')}`
+      if (booking.userId != null) {
+        void this.notificationService
+          .create(booking.userId, {
+            title: 'Đặt tour thành công',
+            content: `Thanh toán đã xác nhận cho tour "${booking.schedule.tour.name}". Mã đặt chỗ: ${code}.`,
+          })
+          .catch((err) => {
+            this.log.warn(`[payment] in-app notification failed: ${String(err)}`)
+          })
+      }
       void this.notificationService
-        .create(booking.userId, {
-          title: 'Đặt tour thành công',
-          content: `Thanh toán đã xác nhận cho tour "${booking.schedule.tour.name}". Mã đặt chỗ: ${code}.`,
+        .notifyAdmins({
+          title: 'Thanh toán VNPay thành công (Chờ xác nhận)',
+          content: `Đơn ${code} (${booking.schedule.tour.name}) đã thanh toán ${roundMoney(got).toLocaleString('vi-VN')}đ và đang chờ nhân viên xác nhận.`,
         })
-        .catch((err) => {
-          this.log.warn(`[payment] in-app notification failed: ${String(err)}`)
-        })
+        .catch(() => {})
     }
 
     return true

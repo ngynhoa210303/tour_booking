@@ -55,12 +55,12 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
   const id = String(tour.id);
   const dep = tour.departureLocation?.name ?? "—";
   const schedules = tour.schedules ?? [];
-  const todayMs = getVietnamTodayStartMs();
+  const nowMs = Date.now();
   const upcomingSchedules = schedules
     .filter((s) => {
       if (!s.startDate) return false;
       const t = new Date(s.startDate).getTime();
-      return !Number.isNaN(t) && t >= todayMs;
+      return !Number.isNaN(t) && t > nowMs;
     })
     .sort(
       (a, b) =>
@@ -78,15 +78,21 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
     ? (() => {
         if (!startIso) return null;
         const t = new Date(startIso).getTime();
-        if (Number.isNaN(t) || t < todayMs) return null;
+        if (Number.isNaN(t) || t <= nowMs) return null;
         return t;
       })()
     : null;
 
   const base = tour.basePrice ?? null;
-  const listPrice =
-    base != null ? Math.round(base * 1.06) : null;
-  const salePrice = base;
+  const discountPct =
+    tour.discountPercent != null && tour.discountPercent > 0
+      ? tour.discountPercent
+      : 0;
+  const listPrice = showPromo && discountPct > 0 && base != null ? base : null;
+  const salePrice =
+    discountPct > 0 && base != null
+      ? Math.round(base * (1 - discountPct / 100))
+      : base;
 
   const tourCode = tour.slug?.trim()
     ? tour.slug.toUpperCase()
@@ -97,11 +103,13 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
   return (
     <article className="group flex h-full w-full max-w-[320px] flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-white shadow-sm ring-1 ring-black/[0.03] transition duration-300 ease-out hover:-translate-y-1 hover:shadow-lg hover:ring-black/[0.06] sm:max-w-none">
       <div className="relative h-[168px] shrink-0 overflow-hidden bg-stone-100 sm:h-[180px]">
-        <TourCardImage
-          src={tour.thumbnailUrl}
-          alt={tour.name}
-          gradient={gradient}
-        />
+        <Link href={`/tours/${id}`} className="block h-full w-full">
+          <TourCardImage
+            src={tour.thumbnailUrl}
+            alt={tour.name}
+            gradient={gradient}
+          />
+        </Link>
         <div className="absolute left-2 top-2 z-10">
           <WishlistButton
             tourId={tour.id}
@@ -109,11 +117,16 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
             className="!bg-white/95 !text-stone-600 shadow-sm ring-1 ring-black/10 hover:!bg-white"
           />
         </div>
+        {showPromo && discountPct > 0 ? (
+          <span className="absolute right-2 top-2 z-10 rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">
+            -{discountPct}%
+          </span>
+        ) : null}
         {showPromo && deadlineMs != null ? (
           <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2 border-t border-stone-100 bg-white/95 px-2.5 py-1.5 text-[11px] backdrop-blur-sm sm:text-xs">
             <span className="flex items-center gap-1 font-semibold text-sky-700">
               <Clock className="h-3.5 w-3.5 shrink-0" />
-              Giờ chót
+              Hạn đặt còn
             </span>
             <span className="text-red-600">
               <DealCountdown deadlineMs={deadlineMs} />
@@ -124,7 +137,9 @@ export function TourDealCard({ tour, variant = "deal" }: Props) {
 
       <div className="flex flex-1 flex-col p-3">
         <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-stone-900">
-          {tour.name}
+          <Link href={`/tours/${id}`} className="transition-colors hover:text-[#0b5ea8]">
+            {tour.name}
+          </Link>
         </h3>
         <p className="mt-1 flex items-center gap-1 text-[11px] text-stone-400">
           <Tag className="h-3 w-3 shrink-0" />

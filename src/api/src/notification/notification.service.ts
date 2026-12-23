@@ -35,6 +35,14 @@ export class NotificationService {
     return mapped
   }
 
+  async notifyAdmins(data: { title: string; content: string }) {
+    const admins = await this.prisma.user.findMany({
+      where: { role: { in: ['ADMIN', 'STAFF'] }, status: 'ACTIVE' },
+      select: { id: true },
+    })
+    await Promise.allSettled(admins.map((a) => this.create(a.id, data)))
+  }
+
   async getNotifications(
     userId: number,
     opts: { unreadOnly?: boolean; limit?: number },

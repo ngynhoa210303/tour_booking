@@ -212,7 +212,9 @@ export class TourService {
         : {}),
       ...(query.tourLine ? { tourLine: query.tourLine } : {}),
       ...(query.transportType ? { transportType: query.transportType } : {}),
-      ...(query.featured === 'true' ? { isFeatured: true } : {}),
+      ...(query.featured === 'true'
+        ? { isFeatured: true, discountPercent: { gt: 0 } }
+        : {}),
       ...(query.tagId != null
         ? { tags: { some: { tagId: query.tagId } } }
         : {}),
@@ -274,6 +276,7 @@ export class TourService {
     description: string | null
     durationDays: number | null
     basePrice: unknown
+    discountPercent?: number | null
     maxPeople: number | null
     thumbnailUrl: string | null
     ratingAvg: unknown
@@ -305,6 +308,7 @@ export class TourService {
       description: t.description,
       durationDays: t.durationDays,
       basePrice: num(t.basePrice),
+      discountPercent: num((t as { discountPercent?: unknown }).discountPercent),
       childPrice: num((t as { childPrice?: unknown }).childPrice),
       infantPrice: num((t as { infantPrice?: unknown }).infantPrice),
       maxPeople: t.maxPeople,
@@ -403,6 +407,7 @@ export class TourService {
       description: t.description,
       durationDays: t.durationDays,
       basePrice: num(t.basePrice),
+      discountPercent: num((t as { discountPercent?: unknown }).discountPercent),
       childPrice: num((t as { childPrice?: unknown }).childPrice),
       infantPrice: num((t as { infantPrice?: unknown }).infantPrice),
       maxPeople: t.maxPeople,
@@ -543,6 +548,16 @@ export class TourService {
       )
     })
 
+    const discountPct =
+      body.discountPercent != null && body.discountPercent > 0
+        ? body.discountPercent
+        : null
+    if (body.isFeatured === true && discountPct == null) {
+      throw new BadRequestException(
+        'Chỉ tour đang giảm giá (> 0%) mới được đưa lên Tour nổi bật',
+      )
+    }
+
     const created = await this.prisma.$transaction(async (tx) => {
       const tour = await tx.tour.create({
         data: {
@@ -553,6 +568,7 @@ export class TourService {
           description: body.description,
           durationDays: body.durationDays,
           basePrice: body.basePrice,
+          discountPercent: discountPct,
           childPrice: body.childPrice,
           infantPrice: body.infantPrice,
           singleRoomSupplement: body.singleRoomSupplement,
@@ -634,6 +650,25 @@ export class TourService {
       await this.tourTagService.assertTagsExist(body.tagIds)
     }
 
+    const nextDiscount =
+      body.discountPercent !== undefined
+        ? body.discountPercent != null && body.discountPercent > 0
+          ? body.discountPercent
+          : null
+        : existing.discountPercent
+    const nextFeatured =
+      body.isFeatured !== undefined ? body.isFeatured : existing.isFeatured
+
+    if (nextFeatured === true && !(nextDiscount != null && nextDiscount > 0)) {
+      if (body.isFeatured === true) {
+        throw new BadRequestException(
+          'Chỉ tour đang giảm giá (> 0%) mới được đưa lên Tour nổi bật',
+        )
+      }
+    }
+    const resolvedFeatured =
+      nextDiscount != null && nextDiscount > 0 ? body.isFeatured : false
+
     await this.prisma.$transaction(async (tx) => {
       await tx.tour.update({
         where: { id },
@@ -645,6 +680,8 @@ export class TourService {
           description: body.description,
           durationDays: body.durationDays,
           basePrice: body.basePrice,
+          discountPercent:
+            body.discountPercent !== undefined ? nextDiscount : undefined,
           childPrice: body.childPrice,
           infantPrice: body.infantPrice,
           singleRoomSupplement: body.singleRoomSupplement,
@@ -653,7 +690,7 @@ export class TourService {
           tourLine: body.tourLine,
           transportType: body.transportType,
           isActive: body.isActive,
-          isFeatured: body.isFeatured ?? undefined,
+          isFeatured: resolvedFeatured ?? undefined,
           inclusions: body.inclusions,
           exclusions: body.exclusions,
           cancellationPolicy: body.cancellationPolicy,

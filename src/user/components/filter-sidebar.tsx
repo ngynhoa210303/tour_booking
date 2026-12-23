@@ -32,7 +32,6 @@ const TOUR_LINE_OPTIONS = [
   { value: "STANDARD", label: "Tiêu chuẩn" },
   { value: "ECONOMY", label: "Tiết kiệm" },
   { value: "GOOD_VALUE", label: "Giá Tốt" },
-  { value: "ESG_LEI", label: "ESG & LEI" },
 ] as const;
 
 const TRANSPORT_OPTIONS = [
@@ -346,7 +345,9 @@ export function FilterSidebar({
 
   const [budget, setBudget] = useState(initial.budget);
   const [departureLocationId, setDepartureLocationId] = useState(initial.departureLocationId);
-  const [selectedProvinceId, setSelectedProvinceId] = useState(String(provinceId));
+  const [selectedProvinceId, setSelectedProvinceId] = useState(
+    provinceId > 0 ? String(provinceId) : "",
+  );
   const [departureDate, setDepartureDate] = useState(initial.departureDate);
   const [tourLine, setTourLine] = useState(initial.tourLine);
   const [transportType, setTransportType] = useState(initial.transportType);
@@ -354,14 +355,14 @@ export function FilterSidebar({
   useEffect(() => {
     setBudget(initial.budget);
     setDepartureLocationId(initial.departureLocationId);
-    setSelectedProvinceId(String(provinceId));
+    setSelectedProvinceId(provinceId > 0 ? String(provinceId) : "");
     setDepartureDate(initial.departureDate);
     setTourLine(initial.tourLine);
     setTransportType(initial.transportType);
   }, [provinceId, initial.budget, initial.departureLocationId, initial.departureDate, initial.tourLine, initial.transportType]);
 
   const handleApply = useCallback(() => {
-    const targetId = selectedProvinceId || String(provinceId);
+    const targetId = selectedProvinceId || "0";
     const qs = new URLSearchParams();
     if (budget) qs.set("budget", budget);
     if (departureLocationId) qs.set("departureLocationId", departureLocationId);
@@ -374,7 +375,17 @@ export function FilterSidebar({
     if (q) qs.set("q", q);
     const query = qs.toString();
     router.push(`/favorites/${targetId}${query ? `?${query}` : ""}`);
-  }, [budget, departureLocationId, departureDate, tourLine, transportType, provinceId, selectedProvinceId, router, searchParams]);
+  }, [budget, departureLocationId, departureDate, tourLine, transportType, selectedProvinceId, router, searchParams]);
+
+  const handleReset = useCallback(() => {
+    setBudget("");
+    setDepartureLocationId("");
+    setSelectedProvinceId("");
+    setDepartureDate("");
+    setTourLine("");
+    setTransportType("");
+    router.push("/favorites/0");
+  }, [router]);
 
   const pill = (active: boolean) =>
     `rounded border px-2 py-2 text-center text-xs font-semibold transition-colors ${
@@ -492,13 +503,22 @@ export function FilterSidebar({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleApply}
-        className="mt-2 w-full rounded bg-[#0b5ea8] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#084f8f]"
-      >
-        Áp dụng
-      </button>
+      <div className="mt-2 flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={handleApply}
+          className="w-full rounded bg-[#0b5ea8] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#084f8f]"
+        >
+          Áp dụng
+        </button>
+        <button
+          type="button"
+          onClick={handleReset}
+          className="w-full rounded border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
+        >
+          Xóa tất cả bộ lọc
+        </button>
+      </div>
     </aside>
   );
 }
