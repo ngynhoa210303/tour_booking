@@ -13,6 +13,7 @@ import {
 } from "react";
 import { apiGet, apiPatch } from "@/lib/admin-api";
 import { clearAuth } from "@/lib/client-auth";
+import { useAdminAuth } from "@/components/admin-auth-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 type Props = { title: string; subtitle?: string };
@@ -69,6 +70,7 @@ function QuickSearchForm() {
 
 function AccountMenu() {
   const [open, setOpen] = useState(false);
+  const { role } = useAdminAuth();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -98,7 +100,7 @@ function AccountMenu() {
         aria-label="Tài khoản admin"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-xs font-semibold text-white shadow-md">
-          AD
+          {role === "STAFF" ? "ST" : "AD"}
         </span>
         <ChevronDown
           className={`hidden h-4 w-4 text-slate-500 transition sm:block ${open ? "rotate-180" : ""}`}

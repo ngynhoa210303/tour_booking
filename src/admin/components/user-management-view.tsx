@@ -401,7 +401,11 @@ export function UserManagementView({ mode }: Props) {
                   required
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="nhanvien@tourdulich.io.vn"
+                  placeholder={
+                    isStaffMode
+                      ? "nhanvien@tourdulich.io.vn"
+                      : "khachhang@tourdulich.io.vn"
+                  }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
@@ -433,10 +437,7 @@ export function UserManagementView({ mode }: Props) {
                         <option value="ADMIN">ADMIN (Quản trị viên)</option>
                       </>
                     ) : (
-                      <>
-                        <option value="USER">USER (Khách hàng)</option>
-                        <option value="STAFF">STAFF (Nhân viên)</option>
-                      </>
+                      <option value="USER">USER (Khách hàng)</option>
                     )}
                   </select>
                 </div>

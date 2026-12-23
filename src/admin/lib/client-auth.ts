@@ -20,6 +20,24 @@ export function getStoredAccessToken(): string | null {
   }
 }
 
+export function getStoredUserRole(): "ADMIN" | "STAFF" | "USER" | null {
+  const token = getStoredAccessToken();
+  if (!token) return null;
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(base64);
+    const payload = JSON.parse(json) as { role?: string };
+    if (payload.role === "ADMIN" || payload.role === "STAFF" || payload.role === "USER") {
+      return payload.role;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function syncAccessTokenToCookie(accessToken: string): void {
   if (typeof document === "undefined") return;
   document.cookie = `${AUTH_COOKIE_NAME}=${encodeURIComponent(accessToken)}; path=/; max-age=${COOKIE_MAX_AGE_SEC}; SameSite=Lax`;

@@ -20,26 +20,28 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
+import { useAdminAuth } from "@/components/admin-auth-provider";
 
 const nav = [
-  { href: "/", label: "Tổng quan", icon: LayoutDashboard },
-  { href: "/statistics", label: "Thống kê báo cáo", icon: BarChart3 },
-  { href: "/tours", label: "Quản lý tour", icon: MapPinned },
-  { href: "/pricing", label: "Quản lý giá vé", icon: BadgeDollarSign },
-  { href: "/catalog", label: "Quản lý danh mục", icon: Layers },
-  { href: "/bookings", label: "Quản lý booking", icon: CalendarCheck },
-  { href: "/payments", label: "Quản lý thanh toán", icon: CreditCard },
-  { href: "/reviews", label: "Quản lý đánh giá", icon: Star },
-  { href: "/vouchers", label: "Mã giảm giá", icon: TicketPercent },
-  { href: "/news", label: "Quản lý tin tức", icon: Newspaper },
-  { href: "/users", label: "Quản lý người dùng", icon: Users },
-  { href: "/staff", label: "Quản lý nhân viên", icon: UserCog },
-  { href: "/suppliers", label: "Quản lý cung cấp", icon: Truck },
+  { href: "/", label: "Tổng quan", icon: LayoutDashboard, adminOnly: false },
+  { href: "/statistics", label: "Thống kê báo cáo", icon: BarChart3, adminOnly: false },
+  { href: "/tours", label: "Quản lý tour", icon: MapPinned, adminOnly: false },
+  { href: "/pricing", label: "Quản lý giá vé", icon: BadgeDollarSign, adminOnly: false },
+  { href: "/catalog", label: "Quản lý danh mục", icon: Layers, adminOnly: false },
+  { href: "/bookings", label: "Quản lý booking", icon: CalendarCheck, adminOnly: false },
+  { href: "/payments", label: "Quản lý thanh toán", icon: CreditCard, adminOnly: false },
+  { href: "/reviews", label: "Quản lý đánh giá", icon: Star, adminOnly: false },
+  { href: "/vouchers", label: "Mã giảm giá", icon: TicketPercent, adminOnly: true },
+  { href: "/news", label: "Quản lý tin tức", icon: Newspaper, adminOnly: false },
+  { href: "/users", label: "Quản lý người dùng", icon: Users, adminOnly: true },
+  { href: "/staff", label: "Quản lý nhân viên", icon: UserCog, adminOnly: true },
+  { href: "/suppliers", label: "Quản lý cung cấp", icon: Truck, adminOnly: true },
 ];
 
 export function AdminSidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { role } = useAdminAuth();
 
   useEffect(() => {
     try {
@@ -50,6 +52,9 @@ export function AdminSidebar() {
       // ignore
     }
   }, []);
+
+  const visibleNav =
+    role === "ADMIN" ? nav : nav.filter((item) => !item.adminOnly);
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -94,8 +99,14 @@ export function AdminSidebar() {
                   <p className="truncate text-[15px] font-semibold tracking-tight text-white">
                     Tour Admin
                   </p>
-                  <span className="shrink-0 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-emerald-300/90">
-                    Admin
+                  <span
+                    className={`shrink-0 rounded-md border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${
+                      role === "STAFF"
+                        ? "border-amber-500/30 bg-amber-500/15 text-amber-300"
+                        : "border-emerald-500/25 bg-emerald-500/10 text-emerald-300/90"
+                    }`}
+                  >
+                    {role === "STAFF" ? "Staff" : "Admin"}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
@@ -126,7 +137,7 @@ export function AdminSidebar() {
             Menu
           </p>
         ) : null}
-        {nav.map(({ href, label, icon: Icon }) => {
+        {visibleNav.map(({ href, label, icon: Icon }) => {
           const active =
             href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (

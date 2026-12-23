@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useAdminAuth } from "@/components/admin-auth-provider";
 import {
   Bar,
   BarChart,
@@ -63,6 +64,7 @@ export default function AdminStatisticsPage() {
   const curYear = now.getUTCFullYear();
 
   const [granularity, setGranularity] = useState<"day" | "month" | "year">("month");
+  const { role } = useAdminAuth();
   const [year, setYear] = useState(String(curYear));
   const [startDate, setStartDate] = useState(() => {
     const d = new Date(now);
@@ -329,25 +331,29 @@ export default function AdminStatisticsPage() {
               </div>
             )}
 
-            <button
-              type="button"
-              disabled={!report || loading}
-              onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Xuất Excel
-            </button>
+            {role === "ADMIN" ? (
+              <>
+                <button
+                  type="button"
+                  disabled={!report || loading}
+                  onClick={handleExportExcel}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Xuất Excel
+                </button>
 
-            <button
-              type="button"
-              disabled={!report || loading}
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Xuất CSV
-            </button>
+                <button
+                  type="button"
+                  disabled={!report || loading}
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Xuất CSV
+                </button>
+              </>
+            ) : null}
           </div>
         </section>
 
