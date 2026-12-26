@@ -6,7 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "postinstall": "npx --yes prisma generate --config src/api/prisma.config.ts",
+    "postinstall": "node -e \"const fs=require('fs'),{execSync}=require('child_process');if(fs.existsSync('node_modules/prisma/package.json')){execSync('npx --no-install prisma generate --config src/api/prisma.config.ts',{stdio:'inherit'})}\"",
     "prisma:generate": "prisma generate --config src/api/prisma.config.ts",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
