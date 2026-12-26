@@ -139,8 +139,8 @@ export function UserManagementView({ mode }: Props) {
     }
     if (rawPhone) {
       const p = rawPhone.replace(/[\s.-]/g, "").replace(/^\+84/, "0");
-      if (!/^0[0-9]{9,10}$/.test(p)) {
-        setCreateErr("Số điện thoại Việt Nam không hợp lệ.");
+      if (!/^0(3|5|7|8|9)\d{8}$/.test(p)) {
+        setCreateErr("Số điện thoại Việt Nam phải gồm đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09).");
         return;
       }
     }

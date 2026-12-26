@@ -53,6 +53,7 @@ export default function AdminNewsPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -87,6 +88,7 @@ export default function AdminNewsPage() {
     setContent("");
     setIsPublished(true);
     setFormErr(null);
+    setFormFieldErrors({});
     setModalOpen(true);
   }
 
@@ -100,6 +102,7 @@ export default function AdminNewsPage() {
     setContent(item.content);
     setIsPublished(item.isPublished);
     setFormErr(null);
+    setFormFieldErrors({});
     setModalOpen(true);
   }
 
@@ -121,14 +124,18 @@ export default function AdminNewsPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormErr(null);
+    const nextFieldErrors: Record<string, string> = {};
     if (!title.trim()) {
-      setFormErr("Vui lòng nhập tiêu đề bài viết.");
-      return;
+      nextFieldErrors.title = "Vui lòng nhập tiêu đề bài viết.";
     }
     if (!content.trim()) {
-      setFormErr("Vui lòng nhập nội dung bài viết.");
+      nextFieldErrors.content = "Vui lòng nhập nội dung bài viết.";
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFormFieldErrors(nextFieldErrors);
       return;
     }
+    setFormFieldErrors({});
 
     if (editing) {
       setConfirmEditOpen(true);
@@ -398,7 +405,7 @@ export default function AdminNewsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="space-y-4">
               {formErr ? (
                 <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
                   {formErr}
@@ -412,10 +419,18 @@ export default function AdminNewsPage() {
                 <input
                   required
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setFormFieldErrors((p) => { const n = { ...p }; delete n.title; return n; });
+                  }}
                   placeholder="VD: Top 5 địa điểm săn mây đẹp nhất Miền Bắc mùa đông"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                    formFieldErrors.title ? "border-red-400" : "border-slate-200"
+                  }`}
                 />
+                {formFieldErrors.title ? (
+                  <p className="mt-1 text-xs font-medium text-red-600">{formFieldErrors.title}</p>
+                ) : null}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -499,10 +514,18 @@ export default function AdminNewsPage() {
                   required
                   rows={7}
                   value={content}
-                  onChange={(e) => setContent(e.target.value)}
+                  onChange={(e) => {
+                    setContent(e.target.value);
+                    setFormFieldErrors((p) => { const n = { ...p }; delete n.content; return n; });
+                  }}
                   placeholder="Nhập nội dung chi tiết bài viết..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                    formFieldErrors.content ? "border-red-400" : "border-slate-200"
+                  }`}
                 />
+                {formFieldErrors.content ? (
+                  <p className="mt-1 text-xs font-medium text-red-600">{formFieldErrors.content}</p>
+                ) : null}
               </div>
 
               <label className="flex items-center gap-2 text-sm text-slate-700">

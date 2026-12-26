@@ -152,6 +152,7 @@ function formatNotifTime(iso: string | null) {
 }
 
 function AdminNotificationBell() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AdminNotif[]>([]);
   const [unread, setUnread] = useState(0);
@@ -263,6 +264,15 @@ function AdminNotificationBell() {
                   type="button"
                   onClick={() => {
                     if (!n.isRead) void markOne(n.id);
+                    const text = `${n.title ?? ""} ${n.content ?? ""}`;
+                    const m = /TBK0*(\d+)|BK-?(\d+)/i.exec(text);
+                    const bookingId = m ? Number(m[1] ?? m[2]) : null;
+                    setOpen(false);
+                    if (bookingId && Number.isFinite(bookingId)) {
+                      router.push(`/bookings/${bookingId}`);
+                    } else {
+                      router.push("/bookings");
+                    }
                   }}
                   className={`flex w-full flex-col gap-0.5 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
                     !n.isRead ? "bg-sky-50/60 dark:bg-sky-950/20" : ""

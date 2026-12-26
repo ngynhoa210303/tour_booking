@@ -110,7 +110,6 @@ export type TourItinerary = {
 
 export type TourDetail = TourListItem & {
   images: TourImage[];
-  videos: { id: number; tourId: number; videoUrl: string }[];
   schedules: {
     id: number;
     tourId: number;

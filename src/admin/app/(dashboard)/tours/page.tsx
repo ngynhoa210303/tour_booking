@@ -14,6 +14,8 @@ import {
   Pencil,
   Plus,
   Search,
+  ToggleLeft,
+  ToggleRight,
 } from "lucide-react";
 import type { TourListItem } from "@/lib/api-types";
 import {
@@ -24,6 +26,8 @@ import {
   updateTour,
 } from "@/lib/admin-api";
 import { AdminPagination } from "@/components/admin-pagination";
+import { AdminConfirmModal } from "@/components/admin-confirm-modal";
+import { useAdminToast } from "@/components/admin-toast";
 import {
   TourManageDrawer,
   type TourManageDrawerState,
@@ -79,8 +83,12 @@ function AdminToursPageInner() {
   const [pageSize, setPageSize] = useState(5);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const { toastSuccess, toastError } = useAdminToast();
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [confirmToggleRow, setConfirmToggleRow] = useState<TourListItem | null>(
+    null,
+  );
   /** Tab hiển thị: tour đang mở (isActive) hay tour đang ẩn */
   const [visibilityTab, setVisibilityTab] = useState<"shown" | "hidden">(
     "shown",
@@ -189,14 +197,17 @@ function AdminToursPageInner() {
     const res = await updateTour(row.id, { isActive: next });
     setTogglingId(null);
     if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
       return;
     }
-    setNotice(
-      next
-        ? `Đã bật hiển thị tour "${row.name}".`
-        : `Đã tắt hiển thị tour "${row.name}".`,
-    );
+    setConfirmToggleRow(null);
+    const msg = next
+      ? `Đã bật hiển thị tour "${row.name}".`
+      : `Đã tắt hiển thị tour "${row.name}".`;
+    setNotice(msg);
+    toastSuccess(msg);
     await loadTours();
   }
 
@@ -436,33 +447,36 @@ function AdminToursPageInner() {
                           {formatVnd(row.basePrice ?? null)}
                         </td>
                         <td className="px-4 py-3 sm:px-5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                active
-                                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
-                                  : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-                              }`}
-                            >
-                              {active ? "Hiển thị" : "Đang ẩn"}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={togglingId === row.id}
-                              onClick={() => handleToggleActive(row)}
-                              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition disabled:opacity-50 ${
-                                active
-                                  ? "bg-red-500 text-white hover:bg-red-600"
-                                  : "bg-emerald-500 text-white hover:bg-emerald-600"
-                              }`}
-                            >
-                              {togglingId === row.id
-                                ? "…"
-                                : active
-                                  ? "Tắt"
-                                  : "Bật"}
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={togglingId === row.id}
+                            onClick={() => setConfirmToggleRow(row)}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition hover:bg-slate-100 active:scale-95 disabled:opacity-50"
+                            title={
+                              active
+                                ? "Bấm để tắt hiển thị tour"
+                                : "Bấm để bật hiển thị tour"
+                            }
+                            aria-label={
+                              active ? "Tắt hiển thị tour" : "Bật hiển thị tour"
+                            }
+                          >
+                            {active ? (
+                              <>
+                                <ToggleRight className="h-6 w-6 text-emerald-600" />
+                                <span className="text-xs font-medium text-emerald-700">
+                                  Hiển thị
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <ToggleLeft className="h-6 w-6 text-slate-400" />
+                                <span className="text-xs font-medium text-slate-500">
+                                  Đang ẩn
+                                </span>
+                              </>
+                            )}
+                          </button>
                         </td>
                         <td className="px-4 py-3 text-right sm:px-5">
                           <div className="inline-flex items-center gap-0.5">
@@ -511,6 +525,25 @@ function AdminToursPageInner() {
           ) : null}
         </div>
       </main>
+
+      <AdminConfirmModal
+        open={confirmToggleRow != null}
+        title="Xác nhận thay đổi trạng thái hiển thị"
+        message={
+          confirmToggleRow?.isActive !== false
+            ? `Bạn có chắc muốn tắt hiển thị tour "${confirmToggleRow?.name ?? ""}"?`
+            : `Bạn có chắc muốn bật hiển thị tour "${confirmToggleRow?.name ?? ""}"?`
+        }
+        confirmLabel={
+          confirmToggleRow?.isActive !== false ? "Tắt hiển thị" : "Bật hiển thị"
+        }
+        variant={confirmToggleRow?.isActive !== false ? "danger" : "primary"}
+        loading={togglingId != null}
+        onConfirm={() => {
+          if (confirmToggleRow) void handleToggleActive(confirmToggleRow);
+        }}
+        onClose={() => setConfirmToggleRow(null)}
+      />
     </>
   );
 }

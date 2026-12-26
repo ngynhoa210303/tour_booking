@@ -308,7 +308,6 @@ model Tour {
 
   images      TourImage[]
   promoCodes  PromoCode[]
-  videos      TourVideo[]
   schedules   TourSchedule[]
   itineraries TourItinerary[]
   tags        TourTagMapping[]
@@ -316,7 +315,6 @@ model Tour {
   wishlists   Wishlist[]
   transports  TourTransport[]
 
-  embeddings    TourEmbedding[]
   userBehaviors UserBehavior[]
 
   @@index([departureLocationId])
@@ -331,14 +329,6 @@ model TourImage {
   tourId Int
   imageUrl String
   isThumbnail Boolean?
-
-  tour Tour @relation(fields: [tourId], references: [id])
-}
-
-model TourVideo {
-  id Int @id @default(autoincrement())
-  tourId Int
-  videoUrl String
 
   tour Tour @relation(fields: [tourId], references: [id])
 }
@@ -383,6 +373,7 @@ model TourTag {
   id Int @id @default(autoincrement())
   name String
   description String? @db.Text
+  isActive Boolean @default(true)
 
   tours TourTagMapping[]
 }
@@ -727,17 +718,6 @@ model ChatMessage {
 //////////////////////////////////////////////////
 // AI / TRACKING
 //////////////////////////////////////////////////
-
-model TourEmbedding {
-  id Int @id @default(autoincrement())
-
-  tourId Int
-
-  embedding String
-  contentChunk String?
-
-  tour Tour @relation(fields: [tourId], references: [id])
-}
 
 model UserBehavior {
   id Int @id @default(autoincrement())

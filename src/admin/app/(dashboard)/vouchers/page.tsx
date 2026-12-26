@@ -77,6 +77,7 @@ export default function AdminVouchersPage() {
   const [confirmToggleVoucher, setConfirmToggleVoucher] = useState<AdminVoucherRow | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<VoucherFormData>(initialFormData);
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
 
@@ -168,17 +169,18 @@ export default function AdminVouchersPage() {
       isActive: voucher.isActive,
     });
     setFormErr(null);
+    setFormFieldErrors({});
     setModalOpen(true);
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErr(null);
+    const nextFieldErrors: Record<string, string> = {};
 
     const code = formData.code.trim().toUpperCase();
     if (!code) {
-      setFormErr("Vui lòng nhập mã giảm giá.");
-      return;
+      nextFieldErrors.code = "Vui lòng nhập mã giảm giá.";
     }
 
     const payload: any = {
@@ -192,22 +194,28 @@ export default function AdminVouchersPage() {
     if (formData.discountType === "FIXED") {
       const fixed = Number(formData.fixedOff);
       if (!fixed || fixed <= 0) {
-        setFormErr("Vui lòng nhập số tiền giảm cố định hợp lệ (lớn hơn 0).");
-        return;
+        nextFieldErrors.fixedOff = "Vui lòng nhập số tiền giảm cố định hợp lệ (lớn hơn 0).";
+      } else {
+        payload.fixedOff = fixed;
+        payload.percentOff = null;
+        payload.maxDiscountAmount = null;
       }
-      payload.fixedOff = fixed;
-      payload.percentOff = null;
-      payload.maxDiscountAmount = null;
     } else {
       const pct = Number(formData.percentOff);
       if (!pct || pct <= 0 || pct > 100) {
-        setFormErr("Vui lòng nhập % giảm giá từ 1 đến 100.");
-        return;
+        nextFieldErrors.percentOff = "Vui lòng nhập % giảm giá từ 1 đến 100.";
+      } else {
+        payload.percentOff = pct;
+        payload.fixedOff = null;
+        payload.maxDiscountAmount = formData.maxDiscountAmount ? Number(formData.maxDiscountAmount) : null;
       }
-      payload.percentOff = pct;
-      payload.fixedOff = null;
-      payload.maxDiscountAmount = formData.maxDiscountAmount ? Number(formData.maxDiscountAmount) : null;
     }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFormFieldErrors(nextFieldErrors);
+      return;
+    }
+    setFormFieldErrors({});
 
     setFormSubmitting(true);
     let res;
@@ -586,7 +594,7 @@ export default function AdminVouchersPage() {
               </div>
             )}
 
-            <form onSubmit={handleFormSubmit} className="mt-4 space-y-4 text-slate-700 dark:text-slate-300">
+            <form noValidate onSubmit={handleFormSubmit} className="mt-4 space-y-4 text-slate-700 dark:text-slate-300">
               {/* Mã code */}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
@@ -597,11 +605,17 @@ export default function AdminVouchersPage() {
                   required
                   placeholder="VD: HE2026, GIAM100K..."
                   value={formData.code}
-                  onChange={(e) =>
-                    setFormData({ ...formData, code: e.target.value.toUpperCase() })
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-mono text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  onChange={(e) => {
+                    setFormData({ ...formData, code: e.target.value.toUpperCase() });
+                    setFormFieldErrors((p) => { const n = { ...p }; delete n.code; return n; });
+                  }}
+                  className={`w-full rounded-xl border bg-white px-3.5 py-2 font-mono text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:bg-slate-800 dark:text-white ${
+                    formFieldErrors.code ? "border-red-400 dark:border-red-500" : "border-slate-200 dark:border-slate-700"
+                  }`}
                 />
+                {formFieldErrors.code ? (
+                  <p className="mt-1 text-xs font-medium text-red-600">{formFieldErrors.code}</p>
+                ) : null}
               </div>
 
               {/* Loại giảm giá */}
@@ -648,11 +662,17 @@ export default function AdminVouchersPage() {
                     required
                     placeholder="VD: 100000"
                     value={formData.fixedOff}
-                    onChange={(e) =>
-                      setFormData({ ...formData, fixedOff: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    onChange={(e) => {
+                      setFormData({ ...formData, fixedOff: e.target.value });
+                      setFormFieldErrors((p) => { const n = { ...p }; delete n.fixedOff; return n; });
+                    }}
+                    className={`w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:bg-slate-800 dark:text-white ${
+                      formFieldErrors.fixedOff ? "border-red-400 dark:border-red-500" : "border-slate-200 dark:border-slate-700"
+                    }`}
                   />
+                  {formFieldErrors.fixedOff ? (
+                    <p className="mt-1 text-xs font-medium text-red-600">{formFieldErrors.fixedOff}</p>
+                  ) : null}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
@@ -667,11 +687,17 @@ export default function AdminVouchersPage() {
                       required
                       placeholder="VD: 15"
                       value={formData.percentOff}
-                      onChange={(e) =>
-                        setFormData({ ...formData, percentOff: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      onChange={(e) => {
+                        setFormData({ ...formData, percentOff: e.target.value });
+                        setFormFieldErrors((p) => { const n = { ...p }; delete n.percentOff; return n; });
+                      }}
+                      className={`w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:bg-slate-800 dark:text-white ${
+                        formFieldErrors.percentOff ? "border-red-400 dark:border-red-500" : "border-slate-200 dark:border-slate-700"
+                      }`}
                     />
+                    {formFieldErrors.percentOff ? (
+                      <p className="mt-1 text-xs font-medium text-red-600">{formFieldErrors.percentOff}</p>
+                    ) : null}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">

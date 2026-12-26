@@ -39,14 +39,14 @@ export const ProvinceSchema = z.object({
 
 export const CreateProvinceSchema = z.object({
   regionId: z.number(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1, 'Tên tỉnh/thành không được để trống'),
 })
 
 export type CreateProvinceRequest = z.infer<typeof CreateProvinceSchema>
 
 export const UpdateProvinceSchema = z.object({
   regionId: z.number().optional(),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1, 'Tên tỉnh/thành không được để trống').optional(),
 })
 
 export type UpdateProvinceRequest = z.infer<typeof UpdateProvinceSchema>
@@ -76,12 +76,12 @@ export const LocationSchema = z.object({
 
 export const CreateLocationSchema = z.object({
   provinceId: z.number(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1, 'Tên địa điểm không được để trống'),
 
   latitude: z.number().optional(),
   longitude: z.number().optional(),
 
-  description: z.string().optional(),
+  description: z.string().trim().optional(),
   isActive: z.boolean().optional().default(true),
 })
 

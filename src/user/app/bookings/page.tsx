@@ -278,7 +278,7 @@ function BookingCard({
               </Link>
             ) : null}
 
-            {row.status === "PENDING" ? (
+            {row.status === "PENDING" && !row.isPaid ? (
               <button
                 type="button"
                 onClick={() => onRepay(row.id)}
@@ -288,6 +288,10 @@ function BookingCard({
                 <CreditCard className="h-3.5 w-3.5" />
                 {paying ? "Đang tạo link…" : "Thanh toán"}
               </button>
+            ) : row.status === "PENDING" && row.isPaid ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                ✓ Đã thanh toán
+              </span>
             ) : null}
 
             <button

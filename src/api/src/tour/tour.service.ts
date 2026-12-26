@@ -37,6 +37,11 @@ function iso(d: Date | null | undefined): string | null {
 
 const VALID_SCHEDULE_STATUSES = new Set(['OPEN', 'CLOSED', 'FULL', 'CANCELLED'])
 
+function vnDateKey(d: Date): string {
+  const vn = new Date(d.getTime() + 7 * 60 * 60 * 1000)
+  return vn.toISOString().slice(0, 10)
+}
+
 function validateSchedulePayload(
   startDate: Date,
   endDate: Date,
@@ -44,12 +49,21 @@ function validateSchedulePayload(
   bookedSeats?: number | null,
   priceOverride?: number | null,
   status?: string | null,
+  opts?: { requireFutureStart?: boolean },
 ) {
   if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
     throw new BadRequestException('Ngày khởi hành hoặc ngày kết thúc không hợp lệ')
   }
+  if (opts?.requireFutureStart && startDate.getTime() <= Date.now()) {
+    throw new BadRequestException('Ngày giờ khởi hành phải ở tương lai (sau thời điểm hiện tại)')
+  }
   if (endDate < startDate) {
     throw new BadRequestException('Ngày kết thúc phải sau hoặc bằng ngày khởi hành')
+  }
+  if (priceOverride != null && priceOverride <= 0) {
+    throw new BadRequestException(
+      'Giá riêng của lịch khởi hành phải lớn hơn 0đ (hoặc để trống để dùng giá cơ bản)',
+    )
   }
   if (availableSeats != null && availableSeats < 1) {
     throw new BadRequestException('Số chỗ tối đa của lịch phải lớn hơn hoặc bằng 1')
@@ -196,6 +210,22 @@ export class TourService {
       }
     }
 
+    if (isActive === true) {
+      const now = new Date()
+      await this.prisma.tour.updateMany({
+        where: {
+          isActive: true,
+          schedules: {
+            none: {
+              startDate: { gt: now },
+              status: { not: 'CANCELLED' },
+            },
+          },
+        },
+        data: { isActive: false },
+      })
+    }
+
     const where: Prisma.TourWhereInput = {
       ...(depIds != null
         ? { departureLocationId: depIds.length === 1 ? depIds[0] : { in: depIds } }
@@ -204,6 +234,16 @@ export class TourService {
         ? { destinationLocationId: destIds.length === 1 ? destIds[0] : { in: destIds } }
         : {}),
       isActive,
+      ...(isActive === true
+        ? {
+            schedules: {
+              some: {
+                startDate: { gt: new Date() },
+                status: { not: 'CANCELLED' },
+              },
+            },
+          }
+        : {}),
       ...(query.q ? { name: { contains: query.q } } : {}),
       ...budgetWhere(query.budget),
       ...durationWhere(query.duration),
@@ -218,7 +258,7 @@ export class TourService {
       ...(query.tagId != null
         ? { tags: { some: { tagId: query.tagId } } }
         : {}),
-      ...(departureScheduleFilter ?? {}),
+      ...(departureScheduleFilter ? { AND: [departureScheduleFilter] } : {}),
     }
 
     const listInclude = {
@@ -374,7 +414,6 @@ export class TourService {
           select: { id: true, name: true, latitude: true, longitude: true },
         },
         images: { orderBy: { id: 'asc' } },
-        videos: { orderBy: { id: 'asc' } },
         schedules: { orderBy: { startDate: 'asc' } },
         itineraries: {
           orderBy: { dayNumber: 'asc' },
@@ -444,11 +483,6 @@ export class TourService {
         tourId: i.tourId,
         imageUrl: i.imageUrl,
         isThumbnail: i.isThumbnail,
-      })),
-      videos: t.videos.map((v) => ({
-        id: v.id,
-        tourId: v.tourId,
-        videoUrl: v.videoUrl,
       })),
       schedules: t.schedules.map((s) => ({
         id: s.id,
@@ -537,15 +571,25 @@ export class TourService {
       await this.tourTagService.assertTagsExist(body.tagIds)
     }
 
+    const seenDates = new Set<string>()
     body.schedules?.forEach((s) => {
+      const sd = new Date(s.startDate)
       validateSchedulePayload(
-        new Date(s.startDate),
+        sd,
         new Date(s.endDate),
         s.availableSeats,
         s.bookedSeats,
         s.priceOverride,
         s.status,
+        { requireFutureStart: true },
       )
+      const dayKey = vnDateKey(sd)
+      if (seenDates.has(dayKey)) {
+        throw new BadRequestException(
+          `Không thể tạo trùng lịch khởi hành trong cùng ngày ${dayKey}`,
+        )
+      }
+      seenDates.add(dayKey)
     })
 
     const discountPct =
@@ -587,11 +631,6 @@ export class TourService {
                   imageUrl: im.imageUrl,
                   isThumbnail: im.isThumbnail ?? false,
                 })),
-              }
-            : undefined,
-          videos: body.videos?.length
-            ? {
-                create: body.videos.map((v) => ({ videoUrl: v.videoUrl })),
               }
             : undefined,
           schedules: body.schedules?.length
@@ -746,12 +785,10 @@ export class TourService {
       await tx.tourSchedule.deleteMany({ where: { tourId: id } })
       await tx.tourTransport.deleteMany({ where: { tourId: id } })
       await tx.tourImage.deleteMany({ where: { tourId: id } })
-      await tx.tourVideo.deleteMany({ where: { tourId: id } })
       await tx.tourTagMapping.deleteMany({ where: { tourId: id } })
       await tx.review.deleteMany({ where: { tourId: id } })
       await tx.wishlist.deleteMany({ where: { tourId: id } })
       await tx.userBehavior.deleteMany({ where: { tourId: id } })
-      await tx.tourEmbedding.deleteMany({ where: { tourId: id } })
       await tx.promoCode.updateMany({
         where: { tourId: id },
         data: { tourId: null },
@@ -802,7 +839,18 @@ export class TourService {
       body.bookedSeats,
       body.priceOverride,
       body.status,
+      { requireFutureStart: true },
     )
+    const existingSameDay = await this.prisma.tourSchedule.findMany({
+      where: { tourId, status: { not: 'CANCELLED' } },
+      select: { startDate: true },
+    })
+    const newDayKey = vnDateKey(startDate)
+    if (existingSameDay.some((x) => vnDateKey(x.startDate) === newDayKey)) {
+      throw new BadRequestException(
+        `Tour đã có lịch khởi hành trong ngày ${newDayKey}, vui lòng chọn ngày khác`,
+      )
+    }
     const s = await this.prisma.tourSchedule.create({
       data: {
         tourId,
@@ -842,6 +890,17 @@ export class TourService {
     })
     if (!current) throw new NotFoundException('Schedule not found')
 
+    if (current.startDate.getTime() < Date.now()) {
+      throw new BadRequestException(
+        'Lịch khởi hành đã qua, không thể chỉnh sửa',
+      )
+    }
+    if ((current.bookedSeats ?? 0) > 0) {
+      throw new BadRequestException(
+        'Lịch khởi hành đã có người đặt, không thể chỉnh sửa',
+      )
+    }
+
     const nextStartDate = body.startDate
       ? new Date(body.startDate)
       : current.startDate
@@ -856,7 +915,18 @@ export class TourService {
       nextBookedSeats,
       body.priceOverride ?? num(current.priceOverride),
       body.status ?? current.status,
+      { requireFutureStart: true },
     )
+    const otherSchedules = await this.prisma.tourSchedule.findMany({
+      where: { tourId: current.tourId, id: { not: scheduleId }, status: { not: 'CANCELLED' } },
+      select: { startDate: true },
+    })
+    const nextDayKey = vnDateKey(nextStartDate)
+    if (otherSchedules.some((x) => vnDateKey(x.startDate) === nextDayKey)) {
+      throw new BadRequestException(
+        `Tour đã có lịch khởi hành trong ngày ${nextDayKey}, vui lòng chọn ngày khác`,
+      )
+    }
 
     const s = await this.prisma.tourSchedule.update({
       where: { id: scheduleId },
@@ -905,6 +975,15 @@ export class TourService {
     body: { dayNumber: number; title?: string; description?: string },
   ) {
     await this.getTourById(tourId, { allowInactive: true })
+    const dupDay = await this.prisma.tourItinerary.findFirst({
+      where: { tourId, dayNumber: body.dayNumber },
+      select: { id: true },
+    })
+    if (dupDay) {
+      throw new BadRequestException(
+        `Lịch trình Ngày ${body.dayNumber} đã tồn tại trong tour này`,
+      )
+    }
     const it = await this.prisma.tourItinerary.create({
       data: {
         tourId,
@@ -926,6 +1005,25 @@ export class TourService {
     itineraryId: number,
     body: Partial<{ dayNumber: number; title: string; description: string }>,
   ) {
+    const existingIt = await this.prisma.tourItinerary.findUnique({
+      where: { id: itineraryId },
+    })
+    if (!existingIt) throw new NotFoundException('Itinerary not found')
+    if (body.dayNumber != null && body.dayNumber !== existingIt.dayNumber) {
+      const dupDay = await this.prisma.tourItinerary.findFirst({
+        where: {
+          tourId: existingIt.tourId,
+          dayNumber: body.dayNumber,
+          id: { not: itineraryId },
+        },
+        select: { id: true },
+      })
+      if (dupDay) {
+        throw new BadRequestException(
+          `Lịch trình Ngày ${body.dayNumber} đã tồn tại trong tour này`,
+        )
+      }
+    }
     const it = await this.prisma.tourItinerary.update({
       where: { id: itineraryId },
       data: {
@@ -995,6 +1093,15 @@ export class TourService {
 
   async addTransport(tourId: number, body: CreateTourTransportInput) {
     await this.getTourById(tourId, { allowInactive: true })
+    const dupLeg = await this.prisma.tourTransport.findFirst({
+      where: { tourId, legOrder: body.legOrder },
+      select: { id: true },
+    })
+    if (dupLeg) {
+      throw new BadRequestException(
+        `Chặng ${body.legOrder} đã tồn tại trong tour này, vui lòng chọn thứ tự chặng khác`,
+      )
+    }
     const tr = await this.prisma.tourTransport.create({
       data: {
         tourId,
@@ -1018,6 +1125,21 @@ export class TourService {
       where: { id: transportId },
     })
     if (!existing) throw new NotFoundException('Transport not found')
+    if (body.legOrder != null && body.legOrder !== existing.legOrder) {
+      const dupLeg = await this.prisma.tourTransport.findFirst({
+        where: {
+          tourId: existing.tourId,
+          legOrder: body.legOrder,
+          id: { not: transportId },
+        },
+        select: { id: true },
+      })
+      if (dupLeg) {
+        throw new BadRequestException(
+          `Chặng ${body.legOrder} đã tồn tại trong tour này, vui lòng chọn thứ tự chặng khác`,
+        )
+      }
+    }
     const tr = await this.prisma.tourTransport.update({
       where: { id: transportId },
       data: {

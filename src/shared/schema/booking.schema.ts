@@ -84,11 +84,12 @@ export const ContactInfoSchema = z.object({
   phone: z
     .string()
     .trim()
-    .min(9, 'Số điện thoại phải có ít nhất 9 chữ số')
+    .min(10, 'Số điện thoại Việt Nam phải gồm đúng 10 số')
     .max(20, 'Số điện thoại quá dài')
     .transform((s) => normalizeBookingPhone(s))
-    .refine((p) => /^0[0-9]{9,10}$/.test(p), {
-      message: 'Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, gồm 10–11 số)',
+    .refine((p) => /^0(3|5|7|8|9)\d{8}$/.test(p), {
+      message:
+        'Số điện thoại Việt Nam phải gồm đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09)',
     }),
   address: z.string().trim().optional(),
 })
@@ -165,7 +166,7 @@ export const TourBookingsGroupedResponseSchema = z.object({
 })
 
 export const CreateBookingPassengerSchema = z.object({
-  fullName: z.string().min(1),
+  fullName: z.string().trim().min(1, 'Vui lòng nhập họ tên hành khách'),
   gender: z.string().nullable().optional(),
   /** YYYY-MM-DD — dùng để khớp loại hành khách với độ tuổi tại ngày khởi hành */
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -253,7 +254,7 @@ export const CreateBookingSchema = z
   })
 
 export const PreviewPromoBodySchema = z.object({
-  code: z.string().min(1).max(64),
+  code: z.string().trim().min(1, 'Vui lòng nhập mã giảm giá').max(64),
   tourId: z.number().int(),
   subtotalBeforeDiscount: z.number().nonnegative(),
 })

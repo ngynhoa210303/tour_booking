@@ -42,27 +42,4 @@ export class TourMediaService {
     await this.prisma.tourImage.delete({ where: { id: imageId } })
     return { message: 'Image removed' }
   }
-
-  async addVideo(tourId: number, data: { videoUrl: string }) {
-    await this.assertTourExists(tourId)
-    const row = await this.prisma.tourVideo.create({
-      data: { tourId, videoUrl: data.videoUrl },
-    })
-    return {
-      id: row.id,
-      tourId: row.tourId,
-      videoUrl: row.videoUrl,
-    }
-  }
-
-  async removeVideo(tourId: number, videoId: number) {
-    const row = await this.prisma.tourVideo.findFirst({
-      where: { id: videoId, tourId },
-    })
-    if (!row) {
-      throw new NotFoundException('Video not found')
-    }
-    await this.prisma.tourVideo.delete({ where: { id: videoId } })
-    return { message: 'Video removed' }
-  }
 }
