@@ -470,6 +470,12 @@ export function HeroSearchBar({ className }: HeroSearchBarProps) {
   }, [viewYear, viewMonthIndex]);
 
   const goPrevMonth = useCallback(() => {
+    const nowD = new Date();
+    const minY = nowD.getFullYear();
+    const minM = nowD.getMonth();
+    if (viewYear < minY || (viewYear === minY && viewMonthIndex <= minM)) {
+      return;
+    }
     setViewMonthIndex((m) => {
       if (m === 0) {
         setViewYear((y) => y - 1);
@@ -477,7 +483,7 @@ export function HeroSearchBar({ className }: HeroSearchBarProps) {
       }
       return m - 1;
     });
-  }, []);
+  }, [viewYear, viewMonthIndex]);
 
   const goNextMonth = useCallback(() => {
     setViewMonthIndex((m) => {

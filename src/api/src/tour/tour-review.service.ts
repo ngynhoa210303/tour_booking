@@ -52,18 +52,25 @@ export class TourReviewService {
     const booking = await this.prisma.booking.findFirst({
       where: {
         userId: input.userId,
-        status: { in: ['CONFIRMED', 'COMPLETED'] },
         schedule: {
           tourId: input.tourId,
-          endDate: { lt: new Date() },
         },
+        OR: [
+          { status: 'COMPLETED' },
+          {
+            status: 'CONFIRMED',
+            schedule: {
+              endDate: { lt: new Date() },
+            },
+          },
+        ],
       },
       select: { id: true },
     })
 
     if (!booking) {
       throw new ForbiddenException(
-        'Bạn chỉ có thể đánh giá sau khi đã tham gia tour (booking đã xác nhận/hoàn tất và lịch đã kết thúc)',
+        'Bạn chỉ có thể đánh giá sau khi đã hoàn thành tour hoặc lịch khởi hành đã kết thúc',
       )
     }
   }

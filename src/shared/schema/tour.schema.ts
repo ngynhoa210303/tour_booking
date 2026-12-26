@@ -6,23 +6,31 @@ export const TourTagResponseSchema = z.object({
   id: z.number(),
   name: z.string(),
   description: z.string().nullable().optional(),
+  isActive: z.boolean().optional(),
   /** Số tour đang gắn danh mục (chỉ một số API trả về) */
   tourCount: z.number().int().nonnegative().optional(),
 })
 
 export const CreateTourTagSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().max(20000).nullable().optional(),
+  name: z.string().trim().min(1, 'Tên danh mục không được để trống'),
+  description: z.string().trim().max(20000).nullable().optional(),
 })
 
 export const UpdateTourTagSchema = z
   .object({
-    name: z.string().min(1).optional(),
-    description: z.string().max(20000).nullable().optional(),
+    name: z.string().trim().min(1, 'Tên danh mục không được để trống').optional(),
+    description: z.string().trim().max(20000).nullable().optional(),
+    isActive: z.boolean().optional(),
   })
-  .refine((d) => d.name !== undefined || d.description !== undefined, {
-    message: 'Cần ít nhất một trường để cập nhật',
-  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.description !== undefined ||
+      d.isActive !== undefined,
+    {
+      message: 'Cần ít nhất một trường để cập nhật',
+    },
+  )
 
 /** ========================= Media ========================= */
 
@@ -36,16 +44,6 @@ export const TourImageResponseSchema = z.object({
 export const CreateTourImageSchema = z.object({
   imageUrl: z.string().url(),
   isThumbnail: z.boolean().optional(),
-})
-
-export const TourVideoResponseSchema = z.object({
-  id: z.number(),
-  tourId: z.number(),
-  videoUrl: z.string(),
-})
-
-export const CreateTourVideoSchema = z.object({
-  videoUrl: z.string().url(),
 })
 
 /** ========================= Schedule ========================= */
@@ -173,14 +171,21 @@ export const SupplierListPaginatedResponseSchema = z.object({
 })
 
 export const CreateSupplierSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(1, 'Tên nhà cung cấp không được để trống'),
   type: SupplierTypeSchema,
-  phone: z.string().optional(),
-  email: z.string().email().optional(),
-  address: z.string().optional(),
-  website: z.string().optional(),
-  taxCode: z.string().optional(),
-  notes: z.string().optional(),
+  phone: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/[\s.-]/g, '').replace(/^\+84/, '0'))
+    .refine((p) => !p || /^0(3|5|7|8|9)\d{8}$/.test(p), {
+      message: 'Số điện thoại Việt Nam phải gồm đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09)',
+    })
+    .optional(),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ').optional(),
+  address: z.string().trim().optional(),
+  website: z.string().trim().optional(),
+  taxCode: z.string().trim().optional(),
+  notes: z.string().trim().optional(),
   isActive: z.boolean().optional().default(true),
 })
 
@@ -214,12 +219,12 @@ export const CreateTourTransportSchema = z.object({
   supplierId: z.number().int().optional(),
   legOrder: z.number().int().min(1),
   vehicleType: VehicleTypeSchema,
-  vehicleDetail: z.string().optional(),
-  seatClass: z.string().optional(),
-  departurePoint: z.string().min(1),
-  arrivalPoint: z.string().min(1),
+  vehicleDetail: z.string().trim().optional(),
+  seatClass: z.string().trim().optional(),
+  departurePoint: z.string().trim().min(1, 'Điểm xuất phát không được để trống'),
+  arrivalPoint: z.string().trim().min(1, 'Điểm đến không được để trống'),
   estimatedHours: z.number().optional(),
-  notes: z.string().optional(),
+  notes: z.string().trim().optional(),
 })
 
 export const UpdateTourTransportSchema = CreateTourTransportSchema.partial()
@@ -242,13 +247,13 @@ export const TourAccommodationResponseSchema = z.object({
 
 export const CreateTourAccommodationSchema = z.object({
   supplierId: z.number().int().optional(),
-  hotelName: z.string().min(1),
+  hotelName: z.string().trim().min(1, 'Tên khách sạn không được để trống'),
   starRating: z.number().int().min(1).max(5).optional(),
-  roomType: z.string().optional(),
-  checkInNote: z.string().optional(),
-  checkOutNote: z.string().optional(),
-  address: z.string().optional(),
-  mapUrl: z.string().optional(),
+  roomType: z.string().trim().optional(),
+  checkInNote: z.string().trim().optional(),
+  checkOutNote: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+  mapUrl: z.string().trim().optional(),
 })
 
 export const UpdateTourAccommodationSchema = CreateTourAccommodationSchema.partial()
@@ -365,7 +370,6 @@ export const TourDetailResponseSchema = z.object({
   departureLocation: LocationBriefSchema.optional(),
   destinationLocation: LocationBriefSchema.optional(),
   images: z.array(TourImageResponseSchema),
-  videos: z.array(TourVideoResponseSchema),
   schedules: z.array(TourScheduleResponseSchema),
   itineraries: z.array(TourItineraryResponseSchema),
   tags: z.array(TourTagResponseSchema),
@@ -375,9 +379,9 @@ export const TourDetailResponseSchema = z.object({
 export const CreateTourSchema = z.object({
   departureLocationId: z.number().int(),
   destinationLocationId: z.number().int(),
-  name: z.string().min(1),
-  slug: z.string().optional(),
-  description: z.string().optional(),
+  name: z.string().trim().min(1, 'Tên tour không được để trống'),
+  slug: z.string().trim().optional(),
+  description: z.string().trim().optional(),
   durationDays: z.number().int().optional(),
   basePrice: z.number().optional(),
   discountPercent: z.number().min(0).max(99).nullable().optional(),
@@ -395,7 +399,6 @@ export const CreateTourSchema = z.object({
   cancellationPolicy: z.string().optional(),
   tagIds: z.array(z.number().int()).optional(),
   images: z.array(CreateTourImageSchema).optional(),
-  videos: z.array(CreateTourVideoSchema).optional(),
   schedules: z.array(CreateTourScheduleSchema).optional(),
   itineraries: z.array(CreateTourItinerarySchema).optional(),
 })
@@ -403,9 +406,9 @@ export const CreateTourSchema = z.object({
 export const UpdateTourSchema = z.object({
   departureLocationId: z.number().int().optional(),
   destinationLocationId: z.number().int().optional(),
-  name: z.string().min(1).optional(),
-  slug: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
+  name: z.string().trim().min(1, 'Tên tour không được để trống').optional(),
+  slug: z.string().trim().nullable().optional(),
+  description: z.string().trim().nullable().optional(),
   durationDays: z.number().int().nullable().optional(),
   basePrice: z.number().nullable().optional(),
   discountPercent: z.number().min(0).max(99).nullable().optional(),

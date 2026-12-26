@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Save } from "lucide-react";
 import { AdminHeader } from "@/components/admin-header";
+import { useAdminToast } from "@/components/admin-toast";
 import type { BookingDetail, BookingStatus } from "@/lib/api-types";
 import {
   approveBookingCancellation,
@@ -30,6 +31,7 @@ const STATUS_OPTIONS: BookingStatus[] = [
 export default function AdminBookingDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { toastSuccess, toastError } = useAdminToast();
   const rawId = params?.id;
   const id =
     typeof rawId === "string"
@@ -78,10 +80,13 @@ export default function AdminBookingDetailPage() {
     const res = await updateBookingStatus(booking.id, { status: nextStatus });
     setSaving(false);
     if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
       return;
     }
     setBooking(res.data);
+    toastSuccess(`Đã cập nhật trạng thái đơn #${booking.id} thành "${labelBookingStatus(nextStatus)}".`);
     router.refresh();
   }
 
@@ -93,10 +98,13 @@ export default function AdminBookingDetailPage() {
     const res = await approveBookingCancellation(booking.id);
     setCancelAction(null);
     if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
       return;
     }
     setBooking(res.data);
+    toastSuccess(`Đã duyệt hủy đơn #${booking.id}.`);
     router.refresh();
   }
 
@@ -108,10 +116,13 @@ export default function AdminBookingDetailPage() {
     const res = await rejectBookingCancellation(booking.id, {});
     setCancelAction(null);
     if (!res.ok) {
-      setErr(errorMessage(res.body, res.status));
+      const msg = errorMessage(res.body, res.status);
+      setErr(msg);
+      toastError(msg);
       return;
     }
     setBooking(res.data);
+    toastSuccess(`Đã từ chối yêu cầu hủy đơn #${booking.id}.`);
     router.refresh();
   }
 
@@ -142,9 +153,20 @@ export default function AdminBookingDetailPage() {
           ) : booking ? (
             <div className="space-y-6">
               <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="text-sm font-semibold text-slate-800">
-                  Trạng thái
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-slate-800">
+                    Trạng thái
+                  </h2>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
+                      booking.isPaid
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : "border-amber-200 bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {booking.isPaid ? "✓ Đã thanh toán" : "Chưa thanh toán"}
+                  </span>
+                </div>
                 <form
                   onSubmit={onSaveStatus}
                   className="mt-3 flex flex-wrap items-end gap-3"

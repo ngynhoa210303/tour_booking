@@ -44,6 +44,7 @@ export type BookingListItem = {
   bookingDateUtc?: string | null;
   totalAmount?: number | null;
   status: BookingStatus;
+  isPaid?: boolean;
   cancelMinDaysBeforeDeparture: number;
   cancellationRequestState: BookingCancellationRequestState;
   cancellationRequestedAtUtc?: string | null;

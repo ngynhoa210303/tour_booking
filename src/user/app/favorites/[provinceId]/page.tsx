@@ -138,20 +138,6 @@ export default async function FavoritesProvincePage({ params, searchParams }: Pr
     : allLocations.filter((l) => l.provinceId === id && l.isActive !== false);
   const locationIds = locationRows.map((l) => l.id);
 
-  if (!isAllProvinces && locationIds.length === 0) {
-    return (
-      <div className="mx-auto max-w-[1180px] px-4 py-12 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-50">
-            Quay lại
-          </Link>
-          <h1 className="text-lg font-semibold">{provinceName ?? `Tỉnh #${id}`}</h1>
-        </div>
-        <p className="mt-6 text-sm text-stone-600">Không có điểm đến (location) nào cho tỉnh này.</p>
-      </div>
-    );
-  }
-
   const jobs = isAllProvinces
     ? [fetchTours({ isActive: "true", pageSize: "100" }, { next: { revalidate: 60 } })]
     : locationIds.map((locationId) =>

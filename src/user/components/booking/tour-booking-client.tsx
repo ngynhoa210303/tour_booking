@@ -2265,8 +2265,8 @@ export default function TourBookingClient({
     else if (normalizedPhone.startsWith('84') && normalizedPhone.length >= 10) {
       normalizedPhone = `0${normalizedPhone.slice(2)}`;
     }
-    if (!/^0[0-9]{9,10}$/.test(normalizedPhone)) {
-      setStepErr('Số điện thoại liên lạc không hợp lệ (bắt đầu bằng 0, gồm 10–11 chữ số).');
+    if (!/^0[0-9]{9}$/.test(normalizedPhone)) {
+      setStepErr('Số điện thoại liên lạc không hợp lệ (bắt đầu bằng 0, gồm 10 chữ số).');
       setStepErrSection('contact');
       setStepErrField('phone');
       focusContactField(phoneRef);

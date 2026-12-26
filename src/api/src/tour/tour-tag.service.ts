@@ -8,6 +8,7 @@ type TagRow = {
   id: number
   name: string
   description: string | null
+  isActive: boolean
   tourCount?: number
 }
 
@@ -20,6 +21,7 @@ export class TourTagService {
       id: number
       name: string
       description: string | null
+      isActive?: boolean
       _count?: { tours: number }
     },
   ): TagRow {
@@ -27,6 +29,7 @@ export class TourTagService {
       id: t.id,
       name: t.name,
       description: t.description,
+      isActive: t.isActive ?? true,
       ...(t._count != null ? { tourCount: t._count.tours } : {}),
     }
   }
@@ -67,7 +70,7 @@ export class TourTagService {
 
   async updateTag(
     id: number,
-    data: { name?: string; description?: string | null },
+    data: { name?: string; description?: string | null; isActive?: boolean },
   ) {
     const existing = await this.prisma.tourTag.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException('Tag not found')
@@ -85,6 +88,7 @@ export class TourTagService {
       data: {
         ...(nextName !== undefined ? { name: nextName } : {}),
         ...(nextDesc !== undefined ? { description: nextDesc } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
       },
       include: { _count: { select: { tours: true } } },
     })
@@ -95,9 +99,11 @@ export class TourTagService {
     const existing = await this.prisma.tourTag.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException('Tag not found')
 
-    await this.prisma.tourTagMapping.deleteMany({ where: { tagId: id } })
-    await this.prisma.tourTag.delete({ where: { id } })
-    return { message: 'Tag deleted' }
+    await this.prisma.tourTag.update({
+      where: { id },
+      data: { isActive: false },
+    })
+    return { message: 'Đã vô hiệu hóa danh mục' }
   }
 
   async assertTagsExist(tagIds: number[]) {

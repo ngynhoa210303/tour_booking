@@ -210,7 +210,13 @@ function MiniCalendar({
     return out;
   }, [viewYear, viewMonth]);
 
+  const curD = new Date();
+  const isAtMinMonth =
+    viewYear < curD.getFullYear() ||
+    (viewYear === curD.getFullYear() && viewMonth <= curD.getMonth());
+
   function prevMonth() {
+    if (isAtMinMonth) return;
     setViewMonth((m) => { if (m === 0) { setViewYear((y) => y - 1); return 11; } return m - 1; });
   }
   function nextMonth() {
@@ -221,7 +227,13 @@ function MiniCalendar({
     <div className="mt-2 rounded-md border border-stone-200 bg-white p-2">
       {/* Header */}
       <div className="mb-1.5 flex items-center justify-between">
-        <button type="button" onClick={prevMonth} className="rounded p-1 hover:bg-stone-100" aria-label="Tháng trước">
+        <button
+          type="button"
+          onClick={prevMonth}
+          disabled={isAtMinMonth}
+          className="rounded p-1 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-30"
+          aria-label="Tháng trước"
+        >
           <ChevronLeft className="h-4 w-4 text-stone-500" />
         </button>
         <span className="text-xs font-semibold text-stone-800">
@@ -247,6 +259,7 @@ function MiniCalendar({
           if (!date) return <span key={`e${i}`} />;
           const ymd = toYmd(date);
           const isPast = ymd < today;
+          if (isPast) return <span key={ymd} className="h-7 w-7" />;
           const isSelected = ymd === value;
           const isToday = ymd === today;
           const isSunday = date.getDay() === 0;

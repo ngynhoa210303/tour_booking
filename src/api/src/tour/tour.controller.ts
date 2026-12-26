@@ -164,29 +164,6 @@ export class TourController {
     }
   }
 
-  @TsRestHandler(tourContract.addTourVideo)
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN', 'STAFF')
-  addTourVideo() {
-    return async ({ params, body }: { params: { id: string }; body: any }) => {
-      const result = await this.tourMediaService.addVideo(Number(params.id), body)
-      return { status: 201, body: result }
-    }
-  }
-
-  @TsRestHandler(tourContract.removeTourVideo)
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN', 'STAFF')
-  removeTourVideo() {
-    return async ({ params }: { params: { id: string; videoId: string } }) => {
-      const result = await this.tourMediaService.removeVideo(
-        Number(params.id),
-        Number(params.videoId),
-      )
-      return { status: 200, body: { message: result.message } }
-    }
-  }
-
   @TsRestHandler(tourContract.addTourSchedule)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN', 'STAFF')

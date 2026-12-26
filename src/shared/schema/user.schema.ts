@@ -10,11 +10,12 @@ function normalizeVnPhoneInput(s: string): string {
 export const vnPhoneSchema = z
   .string()
   .trim()
-  .min(9, 'Số điện thoại phải có ít nhất 9 chữ số')
+  .min(10, 'Số điện thoại Việt Nam phải gồm đúng 10 số')
   .max(20, 'Số điện thoại quá dài')
   .transform((s) => normalizeVnPhoneInput(s))
-  .refine((phone) => /^0[0-9]{9,10}$/.test(phone), {
-    message: 'Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, gồm 10–11 số)',
+  .refine((phone) => /^0(3|5|7|8|9)\d{8}$/.test(phone), {
+    message:
+      'Số điện thoại Việt Nam phải gồm đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09)',
   })
 
 /** Đăng ký công khai — luôn tạo USER (không cho client chọn ADMIN). */

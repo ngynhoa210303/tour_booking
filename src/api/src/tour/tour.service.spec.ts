@@ -28,12 +28,10 @@ describe('TourService delete & guard protections', () => {
       tourMeal: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       tourTransport: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       tourImage: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      tourVideo: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       tourTagMapping: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       review: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       wishlist: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       userBehavior: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      tourEmbedding: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       promoCode: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       tour: { delete: jest.fn().mockResolvedValue({ id: 60002 }) },
     }

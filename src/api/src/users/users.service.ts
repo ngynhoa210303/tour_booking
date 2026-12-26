@@ -87,9 +87,9 @@ export class UsersService {
       let p = data.phone.trim().replace(/[\s.-]/g, '')
       if (p.startsWith('+84')) p = `0${p.slice(3)}`
       else if (p.startsWith('84') && p.length >= 10) p = `0${p.slice(2)}`
-      if (!/^0[0-9]{9,10}$/.test(p)) {
+      if (!/^0[0-9]{9}$/.test(p)) {
         throw new BadRequestException(
-          'Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, 10–11 số)',
+          'Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, gồm 10 chữ số)',
         )
       }
       phone = p

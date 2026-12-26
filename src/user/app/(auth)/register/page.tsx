@@ -36,8 +36,8 @@ export default function RegisterPage() {
     let phone = rawPhone.replace(/[\s.-]/g, "");
     if (phone.startsWith("+84")) phone = `0${phone.slice(3)}`;
     else if (phone.startsWith("84") && phone.length >= 10) phone = `0${phone.slice(2)}`;
-    if (!/^0[0-9]{9,10}$/.test(phone)) {
-      setErr("Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0, 10–11 số).");
+    if (!/^0(3|5|7|8|9)\d{8}$/.test(phone)) {
+      setErr("Số điện thoại Việt Nam phải gồm đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09).");
       return;
     }
     if (passwordVal.length < 8) {

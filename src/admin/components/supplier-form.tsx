@@ -47,29 +47,38 @@ export function SupplierForm(props: Props) {
   const [isActive, setIsActive] = useState(s?.isActive !== false);
 
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr(null);
+    const nextFieldErrors: Record<string, string> = {};
     const nameTrim = name.trim();
     if (!nameTrim) {
-      setErr("Nhập tên nhà cung cấp.");
-      return;
+      nextFieldErrors.name = "Nhập tên nhà cung cấp.";
     }
     const phoneTrim = phone.trim();
     if (phoneTrim) {
       const normalized = phoneTrim.replace(/[\s.-]/g, "").replace(/^\+84/, "0");
-      if (!/^0[0-9]{9,10}$/.test(normalized)) {
-        setErr("Số điện thoại nhà cung cấp không hợp lệ (bắt đầu bằng 0, 10–11 số).");
-        return;
+      if (!/^0[0-9]{9}$/.test(normalized)) {
+        nextFieldErrors.phone = "Số điện thoại nhà cung cấp không hợp lệ (bắt đầu bằng 0, gồm 10 chữ số).";
       }
     }
     const emailTrim = email.trim();
     if (emailTrim && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
-      setErr("Email nhà cung cấp không hợp lệ.");
+      nextFieldErrors.email = "Email nhà cung cấp không hợp lệ.";
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      requestAnimationFrame(() => {
+        document
+          .querySelector('[data-field-error="true"]')
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       return;
     }
+    setFieldErrors({});
 
     setSaving(true);
     try {
@@ -124,6 +133,7 @@ export function SupplierForm(props: Props) {
 
   return (
     <form
+      noValidate
       onSubmit={onSubmit}
       className={
         inPopup
@@ -150,17 +160,32 @@ export function SupplierForm(props: Props) {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+        <div
+          className="sm:col-span-2"
+          data-field-error={fieldErrors.name ? "true" : undefined}
+        >
           <label className="block text-sm font-medium text-slate-700">
             Tên <span className="text-red-500">*</span>
           </label>
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            className={inputClass}
+            onChange={(e) => {
+              setName(e.target.value);
+              setFieldErrors((p) => {
+                const n = { ...p };
+                delete n.name;
+                return n;
+              });
+            }}
+            className={`${inputClass} ${fieldErrors.name ? "border-red-400" : ""}`}
             required
             autoComplete="organization"
           />
+          {fieldErrors.name ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.name}
+            </p>
+          ) : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700">
@@ -189,28 +214,52 @@ export function SupplierForm(props: Props) {
             Đang hoạt động
           </label>
         </div>
-        <div>
+        <div data-field-error={fieldErrors.phone ? "true" : undefined}>
           <label className="block text-sm font-medium text-slate-700">
             Điện thoại
           </label>
           <input
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className={inputClass}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setFieldErrors((p) => {
+                const n = { ...p };
+                delete n.phone;
+                return n;
+              });
+            }}
+            className={`${inputClass} ${fieldErrors.phone ? "border-red-400" : ""}`}
             inputMode="tel"
           />
+          {fieldErrors.phone ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.phone}
+            </p>
+          ) : null}
         </div>
-        <div>
+        <div data-field-error={fieldErrors.email ? "true" : undefined}>
           <label className="block text-sm font-medium text-slate-700">
             Email
           </label>
           <input
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setFieldErrors((p) => {
+                const n = { ...p };
+                delete n.email;
+                return n;
+              });
+            }}
+            className={`${inputClass} ${fieldErrors.email ? "border-red-400" : ""}`}
             autoComplete="email"
           />
+          {fieldErrors.email ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {fieldErrors.email}
+            </p>
+          ) : null}
         </div>
         <div className="sm:col-span-2">
           <label className="block text-sm font-medium text-slate-700">

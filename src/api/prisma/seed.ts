@@ -61,8 +61,6 @@ async function clearBusinessDataKeepUsers() {
   await prisma.tourSchedule.deleteMany()
   await prisma.tourTagMapping.deleteMany()
   await prisma.tourImage.deleteMany()
-  await prisma.tourVideo.deleteMany()
-  await prisma.tourEmbedding.deleteMany()
   await prisma.promoCode.deleteMany()
   await prisma.tour.deleteMany()
 

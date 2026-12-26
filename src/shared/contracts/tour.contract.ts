@@ -7,8 +7,6 @@ import {
   TourTagResponseSchema,
   TourImageResponseSchema,
   CreateTourImageSchema,
-  TourVideoResponseSchema,
-  CreateTourVideoSchema,
   TourScheduleResponseSchema,
   CreateTourScheduleSchema,
   UpdateTourScheduleSchema,
@@ -43,10 +41,6 @@ const idParams = z.object({ id: z.coerce.number().int() })
 const tourImageParams = z.object({
   id: z.coerce.number().int(),
   imageId: z.coerce.number().int(),
-})
-const tourVideoParams = z.object({
-  id: z.coerce.number().int(),
-  videoId: z.coerce.number().int(),
 })
 const tourTagParams = z.object({ id: z.coerce.number().int() })
 const scheduleParams = z.object({ scheduleId: z.coerce.number().int() })
@@ -171,26 +165,6 @@ export const tourContract = c.router({
     method: 'DELETE',
     path: '/:id/images/:imageId',
     pathParams: tourImageParams,
-    responses: withExceptionResponse({
-      200: z.object({ message: z.string() }),
-    }),
-  },
-
-  // Videos
-  addTourVideo: {
-    method: 'POST',
-    path: '/:id/videos',
-    pathParams: idParams,
-    body: CreateTourVideoSchema,
-    responses: withExceptionResponse({
-      201: TourVideoResponseSchema,
-    }),
-  },
-
-  removeTourVideo: {
-    method: 'DELETE',
-    path: '/:id/videos/:videoId',
-    pathParams: tourVideoParams,
     responses: withExceptionResponse({
       200: z.object({ message: z.string() }),
     }),

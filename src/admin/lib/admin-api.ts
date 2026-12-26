@@ -233,7 +233,7 @@ export function createTourTag(body: {
 /** PUT /tours/tags/:id — ADMIN. */
 export function updateTourTag(
   id: number,
-  body: { name?: string; description?: string | null },
+  body: { name?: string; description?: string | null; isActive?: boolean },
 ) {
   return apiPut<TourTagRow>(`/tours/tags/${id}`, body);
 }

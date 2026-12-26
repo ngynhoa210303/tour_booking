@@ -55,6 +55,19 @@ const bookingInclude = {
     },
   },
   passengers: true,
+  payments: {
+    orderBy: { id: 'desc' },
+    take: 5,
+    select: {
+      id: true,
+      status: true,
+      paymentMethod: true,
+      paymentGateway: true,
+      transactionCode: true,
+      amount: true,
+      paidAtUtc: true,
+    },
+  },
 } satisfies Prisma.BookingInclude
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>
@@ -348,6 +361,16 @@ export class BookingService {
       bookingDateUtc: iso(row.bookingDateUtc),
       totalAmount: num(row.totalAmount),
       status: row.status,
+      isPaid: (row.payments ?? []).some((p) => p.status === 'SUCCESS'),
+      payments: (row.payments ?? []).map((p) => ({
+        id: p.id,
+        status: p.status,
+        paymentMethod: p.paymentMethod ?? null,
+        paymentGateway: p.paymentGateway ?? null,
+        transactionCode: p.transactionCode ?? null,
+        amount: num(p.amount),
+        paidAtUtc: iso(p.paidAtUtc),
+      })),
       discountCode: row.discountCode,
       discountAmount: num(row.discountAmount),
       singleRoomCount: row.singleRoomCount,

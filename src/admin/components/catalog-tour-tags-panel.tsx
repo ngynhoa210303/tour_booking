@@ -7,13 +7,13 @@ import {
   Pencil,
   Plus,
   Search,
-  Trash2,
+  ToggleLeft,
+  ToggleRight,
   X,
 } from "lucide-react";
 import type { TourTagRow } from "@/lib/api-types";
 import {
   createTourTag,
-  deleteTourTag,
   fetchTourTags,
   updateTourTag,
 } from "@/lib/admin-api";
@@ -56,7 +56,7 @@ export function CatalogTourTagsPanel() {
   const [loading, setLoading] = useState(true);
   const [tagErr, setTagErr] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [confirmDeleteRow, setConfirmDeleteRow] = useState<TourTagRow | null>(null);
+  const [confirmToggleRow, setConfirmToggleRow] = useState<TourTagRow | null>(null);
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
   const [qInput, setQInput] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
@@ -70,8 +70,9 @@ export function CatalogTourTagsPanel() {
   const [editId, setEditId] = useState<number | null>(null);
   const [formName, setFormName] = useState("");
   const [formDesc, setFormDesc] = useState("");
+  const [nameErr, setNameErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(qInput.trim()), 320);
@@ -114,6 +115,7 @@ export function CatalogTourTagsPanel() {
     setFormDesc("");
     setFormOpen(true);
     setTagErr(null);
+    setNameErr(null);
   }
 
   function openEdit(row: TourTagRow) {
@@ -123,6 +125,7 @@ export function CatalogTourTagsPanel() {
     setFormDesc(row.description ?? "");
     setFormOpen(true);
     setTagErr(null);
+    setNameErr(null);
   }
 
   async function executeSave() {
@@ -168,9 +171,11 @@ export function CatalogTourTagsPanel() {
 
   async function submitForm(e: React.FormEvent) {
     e.preventDefault();
+    setNameErr(null);
+    setTagErr(null);
     const name = formName.trim();
     if (!name) {
-      setTagErr("Nhập tên danh mục.");
+      setNameErr("Nhập tên danh mục.");
       return;
     }
     if (formMode === "edit") {
@@ -180,20 +185,22 @@ export function CatalogTourTagsPanel() {
     await executeSave();
   }
 
-  async function handleDelete(row: TourTagRow) {
-    setDeletingId(row.id);
+  async function handleToggleStatus(row: TourTagRow) {
+    const nextActive = row.isActive === false;
+    setTogglingId(row.id);
     setTagErr(null);
-    const res = await deleteTourTag(row.id);
-    setDeletingId(null);
+    const res = await updateTourTag(row.id, { isActive: nextActive });
+    setTogglingId(null);
     if (!res.ok) {
       const msg = errorMessage(res.body, res.status);
       setTagErr(msg);
       toastError(msg);
       return;
     }
-    setConfirmDeleteRow(null);
-    setSuccessMsg(`Đã xóa danh mục "${row.name}".`);
-    toastSuccess(`Đã xóa danh mục "${row.name}".`);
+    setConfirmToggleRow(null);
+    const actionLabel = nextActive ? "kích hoạt" : "tạm ngưng";
+    setSuccessMsg(`Đã ${actionLabel} danh mục "${row.name}".`);
+    toastSuccess(`Đã ${actionLabel} danh mục "${row.name}".`);
     setTimeout(() => setSuccessMsg(null), 4000);
     await loadTags();
   }
@@ -262,6 +269,9 @@ export function CatalogTourTagsPanel() {
                     <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Mô tả
                     </th>
+                    <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Trạng thái
+                    </th>
                     <th className="w-44 px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Thao tác
                     </th>
@@ -271,7 +281,7 @@ export function CatalogTourTagsPanel() {
                   {rows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={3}
+                        colSpan={4}
                         className="px-5 py-14 text-center text-slate-500"
                       >
                         {debouncedQ
@@ -305,6 +315,17 @@ export function CatalogTourTagsPanel() {
                               {row.description?.trim() || "—"}
                             </span>
                           </td>
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                row.isActive !== false
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-slate-100 text-slate-500"
+                              }`}
+                            >
+                              {row.isActive !== false ? "Hoạt động" : "Tạm ngưng"}
+                            </span>
+                          </td>
                           <td className="px-5 py-3.5 text-right">
                             <div className="flex flex-wrap items-center justify-end gap-1">
                               <button
@@ -327,13 +348,29 @@ export function CatalogTourTagsPanel() {
                               </button>
                               <button
                                 type="button"
-                                disabled={deletingId === row.id}
-                                onClick={() => setConfirmDeleteRow(row)}
-                                className="inline-flex rounded-lg p-2 text-[#ff6600] transition hover:bg-orange-50 disabled:opacity-50"
-                                aria-label="Xóa"
-                                title="Xóa"
+                                disabled={togglingId === row.id}
+                                onClick={() => setConfirmToggleRow(row)}
+                                className={`inline-flex rounded-lg p-2 transition disabled:opacity-50 ${
+                                  row.isActive !== false
+                                    ? "text-emerald-600 hover:bg-emerald-50"
+                                    : "text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                }`}
+                                aria-label={
+                                  row.isActive !== false
+                                    ? "Tạm ngưng danh mục"
+                                    : "Kích hoạt danh mục"
+                                }
+                                title={
+                                  row.isActive !== false
+                                    ? "Chuyển sang tạm ngưng"
+                                    : "Chuyển sang hoạt động"
+                                }
                               >
-                                <Trash2 className="h-4 w-4" />
+                                {row.isActive !== false ? (
+                                  <ToggleRight className="h-5 w-5" />
+                                ) : (
+                                  <ToggleLeft className="h-5 w-5" />
+                                )}
                               </button>
                             </div>
                           </td>
@@ -441,6 +478,7 @@ export function CatalogTourTagsPanel() {
           aria-labelledby="form-tag-title"
         >
           <form
+            noValidate
             onSubmit={submitForm}
             className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
           >
@@ -478,11 +516,19 @@ export function CatalogTourTagsPanel() {
                 </label>
                 <input
                   value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className={inputClass}
+                  onChange={(e) => {
+                    setFormName(e.target.value);
+                    if (nameErr) setNameErr(null);
+                  }}
+                  className={`${inputClass} ${nameErr ? "border-red-400" : ""}`}
                   required
                   autoFocus
                 />
+                {nameErr ? (
+                  <p className="mt-1 text-xs font-medium text-red-600">
+                    {nameErr}
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">
@@ -528,16 +574,22 @@ export function CatalogTourTagsPanel() {
       />
 
       <AdminConfirmModal
-        open={confirmDeleteRow != null}
-        title="Xác nhận xóa danh mục"
-        message={`Bạn có chắc muốn xóa danh mục "${confirmDeleteRow?.name ?? ""}"? Các tour đang gắn sẽ bỏ liên kết với danh mục này.`}
-        confirmLabel="Xóa danh mục"
-        variant="danger"
-        loading={deletingId != null}
+        open={confirmToggleRow != null}
+        title="Xác nhận chuyển đổi trạng thái danh mục"
+        message={
+          confirmToggleRow?.isActive !== false
+            ? `Bạn có chắc muốn chuyển danh mục "${confirmToggleRow?.name ?? ""}" sang trạng thái Tạm ngưng?`
+            : `Bạn có chắc muốn chuyển danh mục "${confirmToggleRow?.name ?? ""}" sang trạng thái Hoạt động?`
+        }
+        confirmLabel={
+          confirmToggleRow?.isActive !== false ? "Tạm ngưng" : "Kích hoạt"
+        }
+        variant={confirmToggleRow?.isActive !== false ? "danger" : "primary"}
+        loading={togglingId != null}
         onConfirm={() => {
-          if (confirmDeleteRow) void handleDelete(confirmDeleteRow);
+          if (confirmToggleRow) void handleToggleStatus(confirmToggleRow);
         }}
-        onClose={() => setConfirmDeleteRow(null)}
+        onClose={() => setConfirmToggleRow(null)}
       />
     </div>
   );

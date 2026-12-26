@@ -66,12 +66,12 @@ export type TourTagRow = {
   id: number;
   name: string;
   description?: string | null;
+  isActive?: boolean;
   tourCount?: number;
 };
 
 export type TourDetail = TourListItem & {
   images: TourImage[];
-  videos: { id: number; tourId: number; videoUrl: string }[];
   schedules: TourSchedule[];
   itineraries: TourItinerary[];
   tags: { id: number; name: string; description?: string | null }[];
@@ -288,7 +288,6 @@ export type CreateTourInput = {
   cancellationPolicy?: string;
   tagIds?: number[];
   images?: CreateTourImageInput[];
-  videos?: CreateTourVideoInput[];
   schedules?: CreateTourScheduleInput[];
   itineraries?: CreateTourItineraryInput[];
 };
@@ -418,6 +417,16 @@ export type BookingListItem = {
 /** Chi tiết booking (admin): schedule đủ field ghế */
 export type BookingDetail = Omit<BookingListItem, "schedule"> & {
   schedule: BookingScheduleFull;
+  isPaid?: boolean;
+  payments?: {
+    id: number;
+    status: string;
+    paymentMethod?: string | null;
+    paymentGateway?: string | null;
+    transactionCode?: string | null;
+    amount?: number | null;
+    paidAtUtc?: string | null;
+  }[];
   discountCode?: string | null;
   discountAmount?: number | null;
   singleRoomCount?: number | null;
