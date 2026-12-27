@@ -1204,6 +1204,14 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
                         >
                           Đã khởi hành
                         </button>
+                      ) : remaining !== null && remaining <= 0 ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="flex-1 cursor-not-allowed rounded bg-stone-300 px-3 py-2.5 text-center text-sm font-semibold text-stone-600"
+                        >
+                          Hết chỗ
+                        </button>
                       ) : (
                         <Link
                           href={`/book/${tour.id}?scheduleId=${selSchedule.id}`}
@@ -1276,6 +1284,14 @@ export default function TourDetailClient({ tour }: { tour: TourDetail }) {
               className="cursor-not-allowed rounded bg-stone-300 px-5 py-2.5 text-sm font-semibold text-stone-600"
             >
               Đã khởi hành
+            </button>
+          ) : remaining !== null && remaining <= 0 ? (
+            <button
+              type="button"
+              disabled
+              className="cursor-not-allowed rounded bg-stone-300 px-5 py-2.5 text-sm font-semibold text-stone-600"
+            >
+              Hết chỗ
             </button>
           ) : (
             <Link

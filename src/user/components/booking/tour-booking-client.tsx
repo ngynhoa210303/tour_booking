@@ -2407,56 +2407,17 @@ export default function TourBookingClient({
         singleRoomCount,
         ...(appliedPromoCode ? { discountCode: appliedPromoCode } : {}),
       };
-      const draftKey = `pending_booking_${tour.id}_${payload.tourScheduleId}`;
-      let bookingId: number | null = null;
-      if (typeof window !== 'undefined') {
-        try {
-          const saved = window.sessionStorage.getItem(draftKey);
-          if (saved) {
-            const parsed = JSON.parse(saved) as { id?: number; email?: string };
-            if (
-              typeof parsed.id === 'number' &&
-              parsed.email?.toLowerCase() === payload.contact.email.toLowerCase()
-            ) {
-              bookingId = parsed.id;
-            }
-          }
-        } catch {
-          // ignore storage error
-        }
+      const res = await createBooking(payload);
+      if (!res.ok) {
+        setSubmitErr(errorMessage(res.body));
+        setPaymentDrawerOpen(false);
+        return;
       }
-
-      if (bookingId == null) {
-        const res = await createBooking(payload);
-        if (!res.ok) {
-          const msg = errorMessage(res.body);
-          const pendingMatch = msg.match(/booking\s+PENDING\s+cho lịch này\s*\(BK-(\d+)\)/i);
-          if (pendingMatch) {
-            bookingId = Number(pendingMatch[1]);
-          } else {
-            setSubmitErr(msg);
-            setPaymentDrawerOpen(false);
-            return;
-          }
-        } else {
-          bookingId = res.data.id;
-          if ((res.data as { linkedExistingAccount?: boolean }).linkedExistingAccount) {
-            setLinkedAccountNotice(
-              `Email ${payload.contact.email} đã đăng ký tài khoản trên hệ thống. Đơn đặt tour của bạn đã được liên kết — bạn có thể đăng nhập tài khoản để theo dõi chi tiết tour đã book.`,
-            );
-          }
-        }
-      }
-
-      if (typeof window !== 'undefined' && bookingId != null) {
-        try {
-          window.sessionStorage.setItem(
-            draftKey,
-            JSON.stringify({ id: bookingId, email: payload.contact.email }),
-          );
-        } catch {
-          // ignore storage error
-        }
+      const bookingId = res.data.id;
+      if ((res.data as { linkedExistingAccount?: boolean }).linkedExistingAccount) {
+        setLinkedAccountNotice(
+          `Email ${payload.contact.email} đã đăng ký tài khoản trên hệ thống. Đơn đặt tour của bạn đã được liên kết — bạn có thể đăng nhập tài khoản để theo dõi chi tiết tour đã book.`,
+        );
       }
 
       const pay = await createVnpayPayment(
@@ -2464,9 +2425,6 @@ export default function TourBookingClient({
         payload.contact.email,
       );
       if (!pay.ok) {
-        if (typeof window !== 'undefined') {
-          window.sessionStorage.removeItem(draftKey);
-        }
         setSubmitErr(
           errorMessage(pay.body) ||
             'Không tạo được liên kết VNPAY. Bạn có thể thanh toán sau tại mục Đặt chỗ của tôi.',
