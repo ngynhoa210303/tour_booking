@@ -422,7 +422,10 @@ export class BookingService {
 
   async getBookingById(id: number, currentUser: { id: number; role: string }) {
     const row = await this.getBookingRowById(id)
-    const canView = currentUser.role === 'ADMIN' || row.userId === currentUser.id
+    const canView =
+      currentUser.role === 'ADMIN' ||
+      currentUser.role === 'STAFF' ||
+      row.userId === currentUser.id
     if (!canView) throw new ForbiddenException()
     return this.mapBooking(row)
   }
