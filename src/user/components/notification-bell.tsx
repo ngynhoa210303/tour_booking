@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, Check, CheckCheck, Trash2, X } from "lucide-react";
@@ -22,18 +22,40 @@ function cn(...parts: (string | false | undefined)[]) {
 
 const TOAST_MS = 6500;
 
+function resolveUserNotificationHref(n: Notification): string | null {
+  const text = `${n.title ?? ""} ${n.content ?? ""}`;
+  const tbk = /\bTBK0*(\d+)\b/i.exec(text) ?? /\bBK-(\d+)\b/i.exec(text);
+  if (tbk) return `/bookings?bookingId=${Number(tbk[1])}`;
+  const lower = text.toLowerCase();
+  if (lower.includes("yêu thích")) return "/wishlist";
+  if (
+    lower.includes("đơn") ||
+    lower.includes("đặt tour") ||
+    lower.includes("thanh toán") ||
+    lower.includes("hủy tour")
+  ) {
+    return "/bookings";
+  }
+  return null;
+}
+
 function NotificationToastPopup({
   notification,
   onDismiss,
+  onOpen,
 }: {
   notification: Notification;
   onDismiss: () => void;
+  onOpen?: () => void;
 }) {
   return (
     <div
       role="alert"
       aria-live="polite"
-      className="pointer-events-auto w-full max-w-sm rounded-xl border border-stone-200/90 bg-white p-4 shadow-2xl ring-1 ring-teal-600/10"
+      onClick={onOpen}
+      className={`pointer-events-auto w-full max-w-sm rounded-xl border border-stone-200/90 bg-white p-4 shadow-2xl ring-1 ring-teal-600/10 ${
+        onOpen ? "cursor-pointer transition hover:border-teal-300" : ""
+      }`}
     >
       <div className="flex gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
@@ -51,7 +73,10 @@ function NotificationToastPopup({
         </div>
         <button
           type="button"
-          onClick={onDismiss}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDismiss();
+          }}
           className="shrink-0 rounded-lg p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
           aria-label="Đóng thông báo"
         >
@@ -64,6 +89,7 @@ function NotificationToastPopup({
 
 export function NotificationBell({ isHome = false }: { isHome?: boolean }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [authed, setAuthed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -213,8 +239,21 @@ export function NotificationBell({ isHome = false }: { isHome?: boolean }) {
     }
   }
 
+  async function handleNotificationClick(n: Notification) {
+    const href = resolveUserNotificationHref(n);
+    if (!n.isRead) {
+      void onMarkRead(n.id);
+    }
+    setOpen(false);
+    dismissToast();
+    if (href) {
+      router.push(href);
+    }
+  }
+
   if (!mounted || !authed) return null;
 
+  const toastHref = toast ? resolveUserNotificationHref(toast) : null;
   const toastPortal =
     toast && typeof document !== "undefined"
       ? createPortal(
@@ -223,6 +262,7 @@ export function NotificationBell({ isHome = false }: { isHome?: boolean }) {
               <NotificationToastPopup
                 notification={toast}
                 onDismiss={dismissToast}
+                onOpen={toastHref ? () => void handleNotificationClick(toast) : undefined}
               />
             </div>
           </div>,
@@ -285,12 +325,17 @@ export function NotificationBell({ isHome = false }: { isHome?: boolean }) {
               </p>
             ) : (
               <ul>
-                {notifications.map((n) => (
+                {notifications.map((n) => {
+                  const href = resolveUserNotificationHref(n);
+                  return (
                   <li
                     key={n.id}
+                    onClick={() => {
+                      if (href) void handleNotificationClick(n);
+                    }}
                     className={`group flex gap-3 border-b border-stone-50 px-4 py-3 last:border-0 ${
                       !n.isRead ? "bg-teal-50/60" : ""
-                    }`}
+                    } ${href ? "cursor-pointer transition hover:bg-stone-50" : ""}`}
                   >
                     <div className="min-w-0 flex-1">
                       {n.title ? (
@@ -309,7 +354,10 @@ export function NotificationBell({ isHome = false }: { isHome?: boolean }) {
                         </p>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-start gap-1 pt-0.5 opacity-0 transition group-hover:opacity-100">
+                    <div
+                      className="flex shrink-0 items-start gap-1 pt-0.5 opacity-0 transition group-hover:opacity-100"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {!n.isRead ? (
                         <button
                           type="button"
@@ -330,7 +378,8 @@ export function NotificationBell({ isHome = false }: { isHome?: boolean }) {
                       </button>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>
