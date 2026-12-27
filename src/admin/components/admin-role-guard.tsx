@@ -6,7 +6,7 @@ import { type ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useAdminAuth } from "@/components/admin-auth-provider";
 
-const ADMIN_ONLY_PREFIXES = ["/vouchers", "/users", "/staff", "/suppliers"];
+const ADMIN_ONLY_PREFIXES = ["/vouchers", "/users/", "/staff", "/suppliers"];
 
 export function AdminRoleGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
