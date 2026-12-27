@@ -705,14 +705,24 @@ export function HeroSearchBar({ className }: HeroSearchBarProps) {
               aria-label="Chọn ngày đi"
             >
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <button
-                  type="button"
-                  onClick={goPrevMonth}
-                  className="rounded-full p-1.5 text-stone-600 hover:bg-stone-100"
-                  aria-label="Tháng trước"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
+                {(() => {
+                  const nowD = new Date();
+                  const isAtMinMonth =
+                    viewYear < nowD.getFullYear() ||
+                    (viewYear === nowD.getFullYear() &&
+                      viewMonthIndex <= nowD.getMonth());
+                  return (
+                    <button
+                      type="button"
+                      onClick={goPrevMonth}
+                      disabled={isAtMinMonth}
+                      className="rounded-full p-1.5 text-stone-600 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-30"
+                      aria-label="Tháng trước"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                  );
+                })()}
                 <p className="text-center text-sm font-semibold text-stone-900">
                   {formatMonthYear(viewYear, viewMonthIndex)}
                 </p>
@@ -745,6 +755,10 @@ export function HeroSearchBar({ className }: HeroSearchBarProps) {
                     );
                   }
                   const ymd = toYmd(cell.date);
+                  const isPast = ymd < todayYmd;
+                  if (isPast) {
+                    return <div key={cell.key} className="aspect-square p-0.5" />;
+                  }
                   const isSelected = selectedYmd === ymd;
                   const isToday = ymd === todayYmd;
                   const isSunday = cell.date.getDay() === 0;

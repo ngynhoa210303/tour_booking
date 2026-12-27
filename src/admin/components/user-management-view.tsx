@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Search, X } from "lucide-react";
+import { Eye, Pencil, Plus, Search, X } from "lucide-react";
 import { AdminHeader } from "@/components/admin-header";
 import type { AdminUser, UserRole, UserStatus } from "@/lib/api-types";
 import {
@@ -11,6 +11,7 @@ import {
   updateUser,
 } from "@/lib/admin-api";
 import { AdminPagination } from "@/components/admin-pagination";
+import { useAdminAuth } from "@/components/admin-auth-provider";
 import { errorMessage } from "@/lib/format";
 
 function nameOf(u: AdminUser) {
@@ -50,11 +51,15 @@ type Props = {
 };
 
 export function UserManagementView({ mode }: Props) {
+  const { role } = useAdminAuth();
   const isStaffMode = mode === "staff";
+  const isReadOnly = !isStaffMode && role === "STAFF";
   const pageTitle = isStaffMode ? "Quản lý nhân viên" : "Quản lý người dùng";
   const pageSub = isStaffMode
     ? "Quản lý tài khoản Nhân viên (STAFF) và Quản trị viên (ADMIN)"
-    : "Quản lý tài khoản khách hàng (USER)";
+    : isReadOnly
+      ? "Xem và tìm kiếm tài khoản khách hàng (USER)"
+      : "Quản lý tài khoản khách hàng (USER)";
 
   const [rows, setRows] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
@@ -65,6 +70,9 @@ export function UserManagementView({ mode }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Popup Xem chi tiết (mode users)
+  const [viewUser, setViewUser] = useState<AdminUser | null>(null);
 
   // Popup Thêm mới
   const [createOpen, setCreateOpen] = useState(false);
@@ -240,14 +248,16 @@ export function UserManagementView({ mode }: Props) {
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={openCreatePopup}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:from-sky-500 hover:to-indigo-500"
-          >
-            <Plus className="h-4 w-4" />
-            {isStaffMode ? "Thêm nhân viên" : "Thêm người dùng"}
-          </button>
+          {!isReadOnly ? (
+            <button
+              type="button"
+              onClick={openCreatePopup}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:from-sky-500 hover:to-indigo-500"
+            >
+              <Plus className="h-4 w-4" />
+              {isStaffMode ? "Thêm nhân viên" : "Thêm người dùng"}
+            </button>
+          ) : null}
         </div>
 
         {err ? (
@@ -309,14 +319,27 @@ export function UserManagementView({ mode }: Props) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditPopup(u)}
-                          className="inline-flex rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-sky-600"
-                          aria-label="Sửa"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
+                        {!isReadOnly ? (
+                          <button
+                            type="button"
+                            onClick={() => openEditPopup(u)}
+                            className="inline-flex rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-sky-600"
+                            aria-label="Sửa"
+                            title="Sửa"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setViewUser(u)}
+                            className="inline-flex rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-sky-600"
+                            aria-label="Xem"
+                            title="Xem chi tiết"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -337,6 +360,75 @@ export function UserManagementView({ mode }: Props) {
           </div>
         )}
       </main>
+
+      {/* Popup Xem chi tiết người dùng */}
+      {viewUser ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onMouseDown={() => setViewUser(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-semibold text-slate-900">
+                Thông tin người dùng
+              </h2>
+              <button
+                type="button"
+                onClick={() => setViewUser(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-xs font-medium text-slate-500">Họ tên</dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {nameOf(viewUser)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-slate-500">Email</dt>
+                <dd className="mt-0.5 font-mono text-slate-800">
+                  {viewUser.email}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-slate-500">Vai trò</dt>
+                <dd className="mt-1">
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${roleBadge(viewUser.role)}`}
+                  >
+                    {roleLabel(viewUser.role)}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-slate-500">Trạng thái</dt>
+                <dd className="mt-1">
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadge(viewUser.status)}`}
+                  >
+                    {viewUser.status}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-6 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setViewUser(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Popup Thêm mới */}
       {createOpen ? (

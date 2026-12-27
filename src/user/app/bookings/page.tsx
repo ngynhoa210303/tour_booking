@@ -93,7 +93,14 @@ function BookingCard({
   const [expanded, setExpanded] = useState(false);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const cfg = STATUS_CONFIG[row.status];
+  const cfg =
+    row.status === "PENDING" && !row.isPaid
+      ? {
+          label: "Chờ thanh toán",
+          badge: "bg-amber-50 text-amber-700 border-amber-200",
+          dot: "bg-amber-400",
+        }
+      : STATUS_CONFIG[row.status];
   const tourId = row.schedule?.tour?.id;
   const tourName = row.schedule?.tour?.name ?? "Tour";
   const startDate = row.schedule?.startDate;
@@ -102,11 +109,11 @@ function BookingCard({
   const isCancellationPending = row.cancellationRequestState === "PENDING";
   const isCancellationRejected = row.cancellationRequestState === "REJECTED";
   const canSubmitCancellation =
-    (row.status === "PENDING" || row.status === "CONFIRMED") &&
     !isCancellationPending &&
-    canSubmitCancellationRequest(row);
+    (row.status === "PENDING" ||
+      (row.status === "CONFIRMED" && canSubmitCancellationRequest(row)));
   const couldCancelButOutsideWindow =
-    (row.status === "PENDING" || row.status === "CONFIRMED") &&
+    row.status === "CONFIRMED" &&
     !isCancellationPending &&
     !canSubmitCancellationRequest(row);
 
@@ -115,7 +122,9 @@ function BookingCard({
     setCancelErr(null);
     if (!canSubmitCancellation || cancelling) return;
     const ok = window.confirm(
-      `Gửi yêu cầu hủy BK-${row.id}? Admin sẽ xử lý; hủy có điều kiện hoàn tiền chỉ khi còn ít nhất ${minCancelDays} ngày trước giờ khởi hành.`,
+      row.status === "PENDING"
+        ? `Bạn có chắc muốn gửi yêu cầu hủy đơn BK-${row.id}? Nhân viên sẽ xác nhận để chuyển đơn sang trạng thái Đã hủy.`
+        : `Gửi yêu cầu hủy BK-${row.id}? Nhân viên sẽ xử lý; hủy có điều kiện hoàn tiền chỉ khi còn ít nhất ${minCancelDays} ngày trước giờ khởi hành.`,
     );
     if (!ok) return;
     setCancelling(true);
@@ -316,7 +325,7 @@ function BookingCard({
                 disabled={cancelling}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
               >
-                {cancelling ? "Đang gửi…" : "Gửi yêu cầu hủy"}
+                {cancelling ? "Đang gửi…" : "Hủy đơn"}
               </button>
             ) : null}
           </div>
@@ -460,10 +469,18 @@ export default function BookingsHistoryPage() {
   }, []);
 
   useEffect(() => {
-    if (highlightBookingId == null) return;
+    if (highlightBookingId == null || loading) return;
+    const raf = requestAnimationFrame(() => {
+      document
+        .getElementById(`booking-card-${highlightBookingId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
     const t = setTimeout(() => setHighlightBookingId(null), 5000);
-    return () => clearTimeout(t);
-  }, [highlightBookingId]);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [highlightBookingId, loading]);
 
   async function onRepay(bookingId: number) {
     setErr(null);

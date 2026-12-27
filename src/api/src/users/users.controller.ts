@@ -30,10 +30,10 @@ export class UsersController {
     }
   }
 
-  /** Chỉ ADMIN: xem danh sách người dùng và nhân viên */
+  /** ADMIN & STAFF (STAFF chỉ xem danh sách USER) */
   @TsRestHandler(userContract.getUsers)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'STAFF')
   getUsers(@CurrentUser() currentUser: { id: number; role: string }) {
     return async ({
       query,

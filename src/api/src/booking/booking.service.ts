@@ -621,11 +621,13 @@ export class BookingService {
       )
     }
 
-    assertWithinCancellationWindow(
-      row.schedule.startDate,
-      new Date(),
-      BOOKING_CANCEL_MIN_DAYS_BEFORE_DEPARTURE,
-    )
+    if (row.status === 'CONFIRMED') {
+      assertWithinCancellationWindow(
+        row.schedule.startDate,
+        new Date(),
+        BOOKING_CANCEL_MIN_DAYS_BEFORE_DEPARTURE,
+      )
+    }
 
     const now = new Date()
     const updated = await this.prisma.booking.update({
@@ -660,11 +662,13 @@ export class BookingService {
       throw new BadRequestException('Booking đã hoàn tất, không thể hủy')
     }
 
-    assertWithinCancellationWindow(
-      row.schedule.startDate,
-      new Date(),
-      BOOKING_CANCEL_MIN_DAYS_BEFORE_DEPARTURE,
-    )
+    if (row.status === 'CONFIRMED') {
+      assertWithinCancellationWindow(
+        row.schedule.startDate,
+        new Date(),
+        BOOKING_CANCEL_MIN_DAYS_BEFORE_DEPARTURE,
+      )
+    }
 
     await this.applyStatusChange(
       id,

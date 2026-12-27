@@ -33,7 +33,7 @@ const nav = [
   { href: "/reviews", label: "Quản lý đánh giá", icon: Star, adminOnly: false },
   { href: "/vouchers", label: "Mã giảm giá", icon: TicketPercent, adminOnly: true },
   { href: "/news", label: "Quản lý tin tức", icon: Newspaper, adminOnly: false },
-  { href: "/users", label: "Quản lý người dùng", icon: Users, adminOnly: true },
+  { href: "/users", label: "Quản lý người dùng", icon: Users, adminOnly: false },
   { href: "/staff", label: "Quản lý nhân viên", icon: UserCog, adminOnly: true },
   { href: "/suppliers", label: "Quản lý cung cấp", icon: Truck, adminOnly: true },
 ];

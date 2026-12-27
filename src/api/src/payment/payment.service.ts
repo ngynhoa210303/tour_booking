@@ -66,10 +66,12 @@ function trimEnv(s: string): string {
   return s.trim().replace(/^["']+|["']+$/g, '')
 }
 
-/** VNPay yêu cầu IPv4; ::1 / ::ffff:127.0.0.1 đôi khi gây lỗi phía cổng */
+/** VNPay yêu cầu IPv4; ::1 / ::ffff:127.0.0.1 hoặc IPv6 đôi khi gây lỗi phía cổng */
 function normalizeVnpIp(ip: string): string {
   const t = ip.trim()
   if (t === '::1' || t.startsWith('::ffff:127.0.0.1')) return '127.0.0.1'
+  if (t.startsWith('::ffff:')) return t.slice(7)
+  if (t.includes(':')) return '127.0.0.1'
   return t || '127.0.0.1'
 }
 
@@ -177,26 +179,19 @@ export class PaymentService {
     /** VND nguyên — tránh float làm lệch vnp_Amount khi nhân 100 */
     const amountVnd = Math.round(totalAmount)
 
-    let payment = await this.prisma.payment.findFirst({
+    await this.prisma.payment.updateMany({
       where: { bookingId, status: 'PENDING', paymentGateway: 'VNPAY' },
-      orderBy: { id: 'desc' },
+      data: { status: 'FAILED' },
     })
 
-    if (!payment) {
-      payment = await this.prisma.payment.create({
-        data: {
-          bookingId,
-          amount: amountVnd,
-          status: 'PENDING',
-          paymentGateway: 'VNPAY',
-        },
-      })
-    } else {
-      await this.prisma.payment.update({
-        where: { id: payment.id },
-        data: { amount: amountVnd },
-      })
-    }
+    const payment = await this.prisma.payment.create({
+      data: {
+        bookingId,
+        amount: amountVnd,
+        status: 'PENDING',
+        paymentGateway: 'VNPAY',
+      },
+    })
 
     const txnRef = String(payment.id)
     const returnUrl = `${this.apiPublicBase()}/payments/vnpay/return`
@@ -204,6 +199,7 @@ export class PaymentService {
     const includeIpn = process.env.VNPAY_INCLUDE_IPN_URL === 'true'
 
     const orderInfo = `Thanh toan booking ${bookingId} tour ${booking.schedule.tour.name}`
+      .replace(/[đĐ]/g, 'd')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-zA-Z0-9\s-]/g, ' ')
